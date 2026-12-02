@@ -1,0 +1,471 @@
+@import "tailwindcss";
+
+@theme {
+  /* Fonts */
+  --font-serif: var(--font-serif-brand), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans-brand), system-ui, Arial, sans-serif;
+
+  /* Brand Palette — light (legacy, still used on inner pages) */
+  --color-cream: #f5f2ee;
+  --color-obsidian: #0a0a0a;
+  --color-gold: #9A7540;
+  --color-muted: #7a7268;
+  --color-charcoal: #5a5550;
+  --color-border: #e8e3dc;
+  --color-section-gray: #ebebeb;
+  --color-ink: #1a1a1a;
+
+  /*
+   * Dark theme — showroom-matched palette
+   *
+   * Derived from the THH Living showroom photo:
+   *   • Backgrounds: ceiling darkness → deep warm-black, floor concrete warm greys
+   *   • Accent:      Edison-bulb amber (the sconces and string lights)
+   *   • Text:        warm cream matching the neon "THH LIVING" sign
+   *   • Borders:     dark espresso-wood grain line
+   */
+
+  /* ── Backgrounds (warm-black → espresso-wood family) ── */
+  --color-night: #1e1b16;           /* dark warm charcoal / espresso — main bg */
+  --color-night-soft: #23201a;      /* alternate section bg */
+  --color-night-card: #2a241c;      /* product cards / panel surfaces */
+  --color-night-elevated: #332920;  /* mega-menu, modals, dropdowns */
+
+  /* ── Text (warm cream family — from the neon sign) ── */
+  --color-warm-white: #f4efe3;      /* primary text */
+  --color-warm-muted: #c5b39d;      /* secondary text — warm stone (brightened for clarity) */
+  --color-warm-dim: #8f7e66;        /* tertiary / placeholder text (brightened) */
+
+  /* ── Accent (Edison-bulb amber — from the showroom sconces) ── */
+  --color-gold-soft: #B8935A;       /* primary accent — antique brass gold */
+  --color-gold-bright: #CBAA72;     /* hover / highlight — lighter brass */
+
+  /* ── Structural ── */
+  --color-hairline: #2c2010;        /* dark wood-grain border line */
+
+  /*
+   * Light / editorial palette — warm ivory sections that alternate with the
+   * dark showroom sections for an elegant magazine-like rhythm. Pairs with the
+   * same Edison-amber gold accent so the brand stays cohesive across both.
+   */
+  --color-ivory: #f5f1e8;           /* primary light section bg — warm ivory */
+  --color-ivory-soft: #efe9dc;      /* alternate light bg / cards */
+  --color-ink: #1c1813;             /* primary text on light — warm near-black */
+  --color-ink-muted: #6f6555;       /* secondary text on light — warm taupe */
+  --color-ink-dim: #9a8f7d;         /* tertiary text on light */
+  --color-line-light: #e2d9c8;      /* hairline border on light */
+  --color-gold-ink: #8A6535;        /* deeper brass for accents on light bg */
+
+  /*
+   * Admin / dashboard — warm beige theme, matched to the storefront ivory so
+   * the back office feels part of the same brand rather than a generic panel.
+   */
+  --color-admin-canvas: #f1ece1;    /* page background — warm beige */
+  --color-admin-surface: #faf7f0;   /* sidebar / raised chrome — warm white */
+  --color-admin-line: #e6ded0;      /* hairline on beige */
+}
+
+:root {
+  --background: #1e1b16;
+  --foreground: #f2ede0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.75;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+/* Headings inherit the editorial serif with tighter tracking */
+h1, h2, h3, h4 {
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: var(--color-gold-soft);
+  color: #1e1b16;
+}
+
+/* ── Reusable editorial typography ─────────────────── */
+
+/* Section eyebrow / kicker label */
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--color-gold-soft);
+}
+
+/* Body copy — comfortable, readable editorial paragraph */
+.prose-body {
+  font-size: 17px;
+  line-height: 1.85;
+  font-weight: 400;
+  color: var(--color-warm-muted);
+  letter-spacing: 0;
+}
+
+@media (min-width: 1024px) {
+  .prose-body {
+    font-size: 18px;
+  }
+}
+
+/* Larger lead paragraph for hero / intro sections */
+.prose-lead {
+  font-size: 19px;
+  line-height: 1.8;
+  font-weight: 400;
+  color: var(--color-warm-muted);
+  letter-spacing: 0;
+}
+
+@media (min-width: 1024px) {
+  .prose-lead {
+    font-size: 21px;
+  }
+}
+
+/* Body copy on light/ivory sections */
+.prose-body-light {
+  font-size: 17px;
+  line-height: 1.85;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+  letter-spacing: 0;
+}
+
+@media (min-width: 1024px) {
+  .prose-body-light {
+    font-size: 18px;
+  }
+}
+
+/* ── Scroll reveal system ─────────────────────────── */
+
+.reveal {
+  opacity: 0;
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * will-change is promoted only while an element is still waiting to animate
+ * in. Once revealed we drop the hint so the browser can release the extra
+ * compositor layer — keeping hundreds of past-reveal elements off the GPU is
+ * what keeps long-page scrolling smooth.
+ */
+.reveal:not(.is-visible) {
+  will-change: opacity, transform;
+}
+
+.reveal-fade-up {
+  transform: translateY(36px);
+}
+
+.reveal-fade-left {
+  transform: translateX(-44px);
+}
+
+.reveal-fade-right {
+  transform: translateX(44px);
+}
+
+.reveal-zoom {
+  transform: scale(0.95);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── Entrance animations (page load) ──────────────── */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes kenburns {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.animate-kenburns {
+  animation: kenburns 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.8s ease both;
+}
+
+/* Promo popup entrance — a gentle rise + scale so it feels announced, not dumped on screen */
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-popup-in {
+  animation: popup-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Cart badge pop — plays when an item is added */
+@keyframes cart-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.45); }
+  70% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.animate-cart-pop {
+  animation: cart-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Micro-interactions ───────────────────────────── */
+
+.link-underline {
+  position: relative;
+}
+
+.link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link-underline:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+.img-zoom {
+  overflow: hidden;
+}
+
+.img-zoom img {
+  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.img-zoom:hover img {
+  transform: scale(1.05);
+}
+
+/* ── Dark-theme ambient effects ───────────────────── */
+
+/* Slow warm glow pulse — for hero light sources / accents */
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.animate-glow {
+  animation: glow 6s ease-in-out infinite;
+}
+
+/* Gold rule sweep — draws the hairline in on reveal */
+@keyframes rule-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-rule {
+  transform-origin: left;
+  animation: rule-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Infinite marquee for the trust strip */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 32s linear infinite;
+}
+
+.marquee-track:hover .animate-marquee {
+  animation-play-state: paused;
+}
+
+/* Gold gradient text accent — antique brass range */
+.text-gold-gradient {
+  background: linear-gradient(135deg, #CBAA72 0%, #B8935A 50%, #C4A060 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Soft warm vignette overlay helper */
+.vignette::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 35%,
+    rgba(12, 10, 7, 0.6) 100%
+  );
+  pointer-events: none;
+}
+
+/* Underline that draws from center on hover (dark nav) */
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 0;
+  height: 1px;
+  background: var(--color-gold-soft);
+  transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateX(-50%);
+}
+
+.nav-link:hover::after {
+  width: 100%;
+}
+
+/* ── Admin / dashboard chrome ─────────────────────── */
+
+.admin-shell {
+  background: var(--color-admin-canvas);
+}
+
+/* Refined warm scrollbar — replaces the default chunky grey track for a
+   lighter, more premium feel (also reduces visual noise while scrolling). */
+.admin-shell *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.admin-shell *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admin-shell *::-webkit-scrollbar-thumb {
+  background: #d8cdb9;
+  border-radius: 999px;
+  border: 3px solid var(--color-admin-canvas);
+}
+
+.admin-shell *::-webkit-scrollbar-thumb:hover {
+  background: #c4b79e;
+}
+
+/* Matching dark/gold scrollbar for the storefront's Collections mega-menu,
+   used when its column list grows taller than the viewport (see the
+   max-h/overflow-y-auto on .mega-menu-scroll in HeaderClient.tsx). */
+.mega-menu-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.mega-menu-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.mega-menu-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: 999px;
+}
+
+.mega-menu-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gold-soft);
+}
+
+/* Subtle card lift used across dashboard panels */
+.admin-card {
+  background: #ffffff;
+  border: 1px solid var(--color-admin-line);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(60, 50, 30, 0.04), 0 6px 18px rgba(60, 50, 30, 0.03);
+}
+
+/* ── Reduced motion ───────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal,
+  .animate-rise,
+  .animate-kenburns,
+  .animate-fade-in,
+  .animate-glow,
+  .animate-rule,
+  .animate-marquee {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

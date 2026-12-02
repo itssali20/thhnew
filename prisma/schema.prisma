@@ -1,0 +1,1358 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── THH Trade & Designer Community (Steps 13–14) ──────────────
+enum TradeType {
+  DESIGNER
+  ARCHITECT
+  BUILDER
+  LANDSCAPE_CONTRACTOR
+  INSTALLER
+}
+
+enum TradeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Fixed discount tiers assigned by admin on approval — see trade-constants.ts
+// for the label/discount mapping (Trade 15% / Professional 20% / Elite 25%).
+enum TradeTier {
+  TRADE
+  PROFESSIONAL
+  ELITE
+}
+
+model TradeAccount {
+  id              String      @id @default(cuid())
+  userId          String      @unique
+  type            TradeType
+  status          TradeStatus @default(PENDING)
+
+  // Application details
+  companyName     String
+  website         String?
+  phone           String?
+  license         String?
+  location        String?
+
+  // Public designer profile (Step 13)
+  bio             String?
+  avatarUrl       String?
+  isPublic        Boolean     @default(false)
+
+  // Benefits, set by admin on approval (Step 14). tier drives discountPercent
+  // (kept as a plain Int too so checkout logic doesn't need to know about tiers).
+  tier            TradeTier?
+  discountPercent Int         @default(0)
+
+  createdAt       DateTime    @default(now())
+  approvedAt      DateTime?
+  updatedAt       DateTime    @updatedAt
+
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([type])
+  @@index([isPublic])
+}
+
+model User {
+  id             String          @id @default(cuid())
+  name           String?
+  email          String          @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String?
+  phone          String?
+  // Optional, collected at registration or added later in the account profile,
+  // never required. Powers the automated birthday gift-credit cron.
+  dateOfBirth    DateTime?
+  // Year we last granted a birthday gift credit, prevents re-gifting the same
+  // birthday if the cron runs more than once on the day.
+  lastBirthdayCreditYear Int?
+  // When we last sent an abandoned-cart reminder (see api/cron/abandoned-cart).
+  // Compared against the cart's own last-activity timestamp, not just "was one
+  // ever sent", so a customer who comes back and changes their cart becomes
+  // eligible for a fresh reminder instead of being silenced forever.
+  cartAbandonedEmailSentAt DateTime?
+  role           Role            @default(USER)
+  // Set by an admin/employee when a customer engages in improper conduct
+  // (fraud, abuse, chargeback disputes, etc.). Blocked customers can't sign
+  // in (checked in src/auth.ts) or place a new order (checked in
+  // src/actions/orders.ts), even with an already-open session.
+  blocked        Boolean         @default(false)
+  blockedAt      DateTime?
+  blockedReason  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  accounts       Account[]
+  addresses      Address[]
+  cartItems      CartItem[]
+  orders         Order[]
+  sessions       Session[]
+  wishlistItems  WishlistItem[]
+  loyaltyAccount LoyaltyAccount?
+  designProjects DesignProject[]
+  tradeAccount   TradeAccount?
+  warranties     WarrantyRegistration[]
+  returns        ReturnRequest[]
+  reviews        Review[]
+  supportConversations SupportConversation[]
+  employee       Employee?
+  accountInvites CustomerAccountInvite[]
+}
+
+// ── Employee Management & RBAC ─────────────────────────────────
+//
+// `User.role` (USER | ADMIN) stays the coarse gate middleware uses at the edge
+// to decide "can this session even reach /admin" (fast, DB-free). Everything
+// finer-grained — which modules, which actions, field-level sensitivity — is
+// decided by the `Employee` row's assigned `EmployeeRole` and its
+// `RolePermission` grants, checked server-side on every admin page load and
+// every server action (see src/lib/rbac/*). Hiding a sidebar link is never the
+// enforcement mechanism; the permission check is.
+
+enum EmployeeStatus {
+  PENDING      // invited, not yet accepted — set active once they finish the invite (password + email OTP)
+  ACTIVE
+  SUSPENDED    // temporary — sign-in blocked, can be reversed
+  DEACTIVATED  // terminal — sign-in blocked, treated as archived
+}
+
+/** Every module the admin panel can gate access to. */
+enum Module {
+  DASHBOARD
+  ORDERS
+  CUSTOMERS
+  PRODUCTS
+  CATEGORIES
+  COLLECTIONS
+  INVENTORY
+  WAREHOUSES
+  SHIPMENTS
+  ZOHO
+  LIVE_CHAT
+  RETURNS
+  REFUNDS
+  WARRANTIES
+  PRODUCT_REGISTRATION
+  TRADE_PROGRAM
+  MEMBERSHIPS
+  CONSULTATIONS
+  DISCOUNTS
+  MARKETING
+  REPORTS
+  NOTIFICATIONS
+  EMPLOYEES
+  ROLES_PERMISSIONS
+  INTEGRATIONS
+  WEBSITE_SETTINGS
+  PAYMENT_SETTINGS
+  SHIPPING_SETTINGS
+  AUDIT_LOGS
+}
+
+/** Granular actions a role can be granted within a module. Not every action applies to every module. */
+enum PermissionAction {
+  VIEW
+  CREATE
+  EDIT
+  DELETE
+  APPROVE
+  ASSIGN
+  EXPORT
+  REFUND
+  CANCEL
+  CHANGE_STATUS
+  ADD_NOTES
+  VIEW_SENSITIVE   // payment details, cost/margin, fraud notes, API secrets, etc.
+  MANAGE_SETTINGS
+}
+
+/** A named, assignable role — the 8 defaults (isSystem = true) plus any number of custom roles. */
+model EmployeeRole {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String?
+  // System roles (the 8 defaults) can't be deleted and can't be renamed away
+  // from their slug, so nothing that depends on `slug === "super-admin"` can
+  // be broken by an edit. Their permissions CAN still be tuned by a Super Admin.
+  isSystem    Boolean          @default(false)
+  order       Int              @default(0)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  employees   Employee[]
+
+  @@index([order])
+}
+
+/** One granted (module, action) pair for a role. Existence of the row = granted. */
+model RolePermission {
+  id       String           @id @default(cuid())
+  roleId   String
+  module   Module
+  action   PermissionAction
+  role     EmployeeRole     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, module, action])
+  @@index([roleId])
+  @@index([module])
+}
+
+/** An employee (staff) profile — 1:1 with a User account that has role = ADMIN. */
+model Employee {
+  id                   String          @id @default(cuid())
+  userId               String          @unique
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeCode         String?         @unique
+  jobTitle             String?
+  status               EmployeeStatus  @default(ACTIVE)
+  roleId               String
+  role                 EmployeeRole    @relation(fields: [roleId], references: [id])
+  invitedAt            DateTime?
+  invitedById          String?
+  lastLoginAt          DateTime?
+  // Login security
+  failedLoginAttempts  Int             @default(0)
+  lockedUntil          DateTime?
+  // Any session/JWT issued before this instant is treated as invalid — this is
+  // how "Super Admin can force logout" and "deactivating revokes access
+  // immediately" both work without switching to DB-backed sessions.
+  sessionsInvalidAt    DateTime?
+  twoFactorEnabled     Boolean         @default(false)
+  twoFactorSecret      String?
+  // Set the first time an employee completes email-OTP verification (their very
+  // first login, right after setting a password from the invite). Null means
+  // setup isn't finished — a normal email+password login is refused until the
+  // one-time email code is verified. Never required again once set.
+  emailOtpVerifiedAt   DateTime?
+  createdById          String?
+  notes                String?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  invites              EmployeeInvite[]
+  assignments          EmployeeAssignment[]
+  notifications        EmployeeNotification[]
+  supportConversations SupportConversation[]
+
+  @@index([roleId])
+  @@index([status])
+}
+
+/** A pending "set your password" invitation sent to a newly-created employee. */
+model EmployeeInvite {
+  id         String    @id @default(cuid())
+  employeeId String
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  token      String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([employeeId])
+}
+
+/**
+ * A pending "set your password" invitation for a customer account created
+ * automatically from a guest checkout (see fulfillOrder in lib/fulfillment.ts).
+ * The account exists and owns the order the moment it's created, this invite
+ * is just how the customer claims a password to actually sign into it.
+ */
+model CustomerAccountInvite {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/**
+ * Append-only record of sensitive employee actions. Deliberately NOT linked by
+ * a foreign key to Employee (onDelete would let history vanish with the actor)
+ * — employeeName/employeeId are a point-in-time snapshot. No update/delete path
+ * is exposed anywhere in the app; regular employees cannot alter this table.
+ */
+model AuditLog {
+  id            String   @id @default(cuid())
+  employeeId    String?
+  employeeName  String
+  action        String
+  module        String
+  recordId      String?
+  previousValue Json?
+  newValue      Json?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([employeeId])
+  @@index([module])
+  @@index([createdAt])
+}
+
+/**
+ * Generic "who owns this case" assignment — one row per (entityType, entityId),
+ * so assigning a new employee simply overwrites the row. Covers orders, live
+ * chat conversations, warranty cases, return cases, trade applications,
+ * consultation requests and warehouse fulfillment tasks from one model.
+ */
+model EmployeeAssignment {
+  id           String   @id @default(cuid())
+  entityType   String
+  entityId     String
+  employeeId   String
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  assignedById String?
+  assignedAt   DateTime @default(now())
+  notes        String?
+
+  @@unique([entityType, entityId])
+  @@index([employeeId])
+}
+
+/** In-app notification for an employee, scoped by module so it's only ever raised for roles authorized to see that module. */
+enum NotificationPriority {
+  NORMAL
+  HIGH
+}
+
+model EmployeeNotification {
+  id         String               @id @default(cuid())
+  employeeId String
+  employee   Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  module     String
+  title      String
+  body       String?
+  link       String?
+  priority   NotificationPriority @default(NORMAL)
+  read       Boolean              @default(false)
+  createdAt  DateTime             @default(now())
+
+  @@index([employeeId, read])
+}
+
+/**
+ * Live Chat conversation pipeline.
+ *
+ * NEW                  — just created, customer's first message, bot handling.
+ * UNREAD               — customer sent another message; no employee has opened it.
+ * WAITING_FOR_REP       — customer explicitly asked for a human. High-priority.
+ * AGENT_ASSIGNED        — an employee clicked "Accept Chat".
+ * IN_PROGRESS           — the customer sent the most recent message; an employee owes a reply.
+ * WAITING_FOR_CUSTOMER   — an employee sent the most recent message; waiting on the customer.
+ * RESOLVED              — an employee marked it done. Reopens to IN_PROGRESS if the customer replies again.
+ * CLOSED                — terminal. Customer can no longer send messages.
+ *
+ * Read state is tracked separately via `agentReadAt` (below), NOT by this enum —
+ * a conversation can be AGENT_ASSIGNED and still show as unread to other
+ * employees who haven't opened it. Only opening the conversation sets
+ * `agentReadAt`; receiving a message never does.
+ */
+enum SupportStatus {
+  NEW
+  UNREAD
+  WAITING_FOR_REP
+  AGENT_ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportRole {
+  USER
+  BOT
+  AGENT
+  SYSTEM
+}
+
+model SupportConversation {
+  id           String        @id @default(cuid())
+  userId       String?
+  customerName String?
+  email        String?
+  status       SupportStatus @default(NEW)
+
+  // Context captured from the storefront so an agent doesn't have to ask.
+  currentPage String? // path the customer was on when the chat started
+  productSlug String? // set when currentPage is a product detail page
+  productName String?
+  orderNumber String? // set when the customer references an order
+
+  // Escalation + assignment.
+  requestedRepAt     DateTime? // set the moment the customer asks for a human
+  assignedEmployeeId String?
+  assignedEmployee   Employee? @relation(fields: [assignedEmployeeId], references: [id])
+  assignedAt         DateTime?
+
+  // Read state — deliberately separate from `status` (see enum doc above).
+  // Null/older-than-lastMessageAt (from a customer) = unread.
+  agentReadAt DateTime?
+
+  lastMessageAt   DateTime     @default(now())
+  lastMessageFrom SupportRole?
+
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User?            @relation(fields: [userId], references: [id])
+  messages  SupportMessage[]
+
+  @@index([status])
+  @@index([lastMessageAt])
+  @@index([assignedEmployeeId])
+}
+
+model SupportMessage {
+  id             String              @id @default(cuid())
+  conversationId String
+  role           SupportRole
+  content        String
+  createdAt      DateTime            @default(now())
+  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Product {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  name             String
+  // THH branded naming ("THH Product Name" + SEO descriptor) and content
+  // structure. All optional so existing products keep working until each is
+  // given final copy.
+  subtitle         String?
+  shortDescription String?
+  description      String?
+  keyFeatures      String[]
+  installation     String?
+  warranty         String?
+  seoTitle         String?
+  seoDescription   String?
+  // Alt text for the product's main image + gallery (falls back to the
+  // product name when blank) and an optional canonical URL override (falls
+  // back to the product's own /products/{slug} URL when blank).
+  imageAltText     String?
+  canonicalUrl     String?
+  material         String
+  // Zoho Inventory sync — SKU is how we match this product to a Zoho item;
+  // zohoItemId is cached once found so subsequent syncs skip the lookup.
+  sku              String?        @unique
+  zohoItemId       String?
+  // Soft-delete flag. A product built into the static catalog file
+  // (src/data/products.ts) can't be removed by deleting its DB row, that
+  // file is still read directly by several storefront pages, so "delete" for
+  // one of those products sets this instead and every storefront listing
+  // filters it out. Admin-created products (no static counterpart) are still
+  // hard-deleted, see deleteProduct in src/actions/admin.ts.
+  deletedAt        DateTime?
+  price            Decimal        @db.Decimal(10, 2)
+  comparePrice     Decimal?       @db.Decimal(10, 2)
+  image            String
+  gallery          String[]
+  category         Category
+  subcategory      String
+  subcategoryLabel String
+  spaces           String[]
+  smart            Boolean        @default(false)
+  series           String?
+  model            String?
+  // Admin-controlled merchandising badges. Seeded from the static catalog on
+  // first sync, then owned by the admin panel (catalog re-sync never overwrites
+  // them) so a product is never auto-marked without an explicit admin choice.
+  isNew            Boolean        @default(false)
+  bestSeller       Boolean        @default(false)
+  isFeatured       Boolean        @default(false)
+  isPremium        Boolean        @default(false)
+  isProfessional   Boolean        @default(false)
+  featured         String[]
+  stock            Int            @default(50)
+  // Inventory-driven availability status shown on the storefront. "Ready to
+  // Ship" is only implied when this is IN_STOCK.
+  availability     AvailabilityStatus @default(IN_STOCK)
+  // Admin-set "Ships by <date>" promise shown next to availability on the
+  // product page. Date-only (no time/zone) so it reads identically for every
+  // customer. A date in the past is treated as expired and simply not shown,
+  // so a forgotten value never displays a stale shipping promise.
+  shipsByDate      DateTime?      @db.Date
+  // "What's Included" box contents, editable per SKU.
+  whatsIncluded    String[]
+  // Per-SKU installation & support documents (Task 16). Only the ones set are
+  // shown on the product page — never a generic guide for every product.
+  installPdfUrl    String?
+  userManualUrl    String?
+  wiringDiagramUrl String?
+  smartSetupUrl    String?
+  videoInstallUrl  String?
+  // Color variants, admin-editable per product without a code change, each
+  // entry may carry its own photo + description override (see Finish type
+  // in src/data/products.ts), shown when that color is selected.
+  finishes         Json?
+  specs            Json?
+  story            Json?
+  // Size/wattage variants, the admin-editable counterpart to the static
+  // catalog's own `variants` field (same ProductVariant shape, now with an
+  // optional per-size description too). DB overrides static, same rule as
+  // keyFeatures/specs/finishes, only used when non-empty.
+  sizes            Json?
+  // Heading above the variant buttons on the product page, e.g. "Select Cable
+  // Length" / "Select Transformer Capacity". Falls back to "Option" when unset,
+  // so a customer reads what they're choosing without opening the description.
+  variantLabel     String?
+  // Which specification field set this product's options use (cable /
+  // transformer / connector / fixture / …, see src/lib/variant-specs.ts).
+  // Categories don't share fields, so a transformer never offers "Wire Gauge".
+  variantCategory  String?
+  // Explicit "this exact SKU is ETL Listed" flag, shows the ETL badge on the
+  // product page directly, no need to also add a "Certification" line to
+  // Technical Specifications (still honored too, for the products originally
+  // set up that way, see hasCertificationSpec).
+  isCertified      Boolean        @default(false)
+  // Special Offers — Open Box (showroom/photography/return/demo units, sold
+  // at a reduced price with a disclosed condition) and Last Call
+  // (discontinued / will-not-restock). Both drive the storefront "Special
+  // Offers" page automatically; the discounted price itself is set through
+  // the existing price/comparePrice fields (price = what they pay,
+  // comparePrice = original price shown struck through), not a separate
+  // field, so the checkout total is never able to disagree with what's shown.
+  isOpenBox        Boolean        @default(false)
+  openBoxCondition OpenBoxCondition?
+  isLastCall       Boolean        @default(false)
+  specialOfferNote String?
+  // Thursday Sale — a one-click, percentage-based discount (unlike Open Box/
+  // Last Call above, where the admin sets price/comparePrice by hand). Toggling
+  // this on computes `price` from `thursdaySaleOriginalPrice` (captured the
+  // first time it's turned on) and the entered percent; toggling it off
+  // restores `price` from that saved original. Re-entering a new percent while
+  // already on always recomputes from the saved original, never compounds.
+  isThursdaySale             Boolean  @default(false)
+  thursdaySalePercent        Int?
+  thursdaySaleOriginalPrice  Decimal? @db.Decimal(10, 2)
+  // Per-product free shipping override, admin-controlled, defaults off so
+  // oversized/freight-LTL products never get free shipping unless an admin
+  // explicitly opts them in. When on, this product's line always ships free;
+  // the rest of a mixed cart still uses the normal rate calculation (see
+  // src/lib/pricing.ts computeTotals).
+  freeShippingEligible Boolean @default(false)
+  // Gift With Purchase — when enabled, buying this product automatically
+  // includes the chosen gift product free (a $0 line on the order). Not tied
+  // to any specific day/promotion, the admin turns it on/off whenever they
+  // want to run a "buy X get Y free" offer (e.g. a Thursday special).
+  giftWithPurchaseEnabled Boolean   @default(false)
+  giftProductId           String?
+  giftProduct             Product?  @relation("ProductGift", fields: [giftProductId], references: [id], onDelete: SetNull)
+  giftForProducts         Product[] @relation("ProductGift")
+  // Early Access — while true, this product is hidden from every storefront
+  // listing (collections, search, sitemap, related products, "You May Also
+  // Like") AND from direct /products/{slug} links, for any customer whose
+  // membership tier is below `minTier`. It is not merely a locked buy
+  // button (see the older, unused static-catalog `minTier` concept in
+  // data/products.ts), a below-tier visitor should not know the product
+  // exists yet. Flip earlyAccess off ("Publish") to make it fully public
+  // regardless of minTier, that's the one-click "go live to everyone" the
+  // admin panel exposes. minTier is meaningless while earlyAccess is false.
+  earlyAccess             Boolean   @default(false)
+  minTier                 VipTier?
+  // Per-product visibility for the three trust-badge icons on the product
+  // page (Warranty / Shipping / Secure Checkout), all shown by default so
+  // existing products are unaffected until an admin unchecks one.
+  showWarrantyBadge Boolean @default(true)
+  showShippingBadge Boolean @default(true)
+  showCheckoutBadge Boolean @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  cartItems        CartItem[]
+  orderItems       OrderItem[]
+  wishlistItems    WishlistItem[]
+  reviews          Review[]
+  // Dynamic, admin-managed taxonomy (see CategoryNode/Space/Collection/Style
+  // below). Separate from the legacy `category`/`subcategory`/`spaces`/
+  // `featured` fields above, which remain driven by the static product
+  // catalogue file — these join tables are the source of truth for anything
+  // assigned from the admin panel.
+  categoryLinks    ProductCategory[]
+  spaceLinks       ProductSpace[]
+  collectionLinks  ProductCollection[]
+  styleLinks       ProductStyle[]
+  filterLinks      ProductFilterValue[]
+
+  @@index([category])
+  @@index([bestSeller])
+}
+
+/**
+ * Admin-managed category tree — supports arbitrary depth (main category ->
+ * subcategory -> child category, and beyond) via self-referential `parentId`.
+ * Named `CategoryNode` (not `Category`) to avoid colliding with the legacy
+ * `Category` enum still used by Product.category for the static catalogue.
+ */
+model CategoryNode {
+  id        String         @id @default(cuid())
+  name      String
+  slug      String         @unique
+  parentId  String?
+  parent    CategoryNode?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  CategoryNode[] @relation("CategoryTree")
+  order     Int            @default(0)
+  active    Boolean        @default(true)
+  // Admin-uploaded photo for the homepage category tiles (see CategoryGrid),
+  // falls back to a curated static image (or a generic one) when unset.
+  image     String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  products  ProductCategory[]
+
+  @@index([parentId])
+  @@index([order])
+}
+
+/** Admin-managed "Shop by Space" room/application tags (flat list). */
+model Space {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  products  ProductSpace[]
+
+  @@index([order])
+}
+
+/** Admin-managed merchandising collections (e.g. New Arrivals, RGB Collection). */
+model Collection {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  products  ProductCollection[]
+
+  @@index([order])
+}
+
+/** Admin-managed aesthetic/design style tags (e.g. Modern, Coastal, Farmhouse). */
+model Style {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  products  ProductStyle[]
+
+  @@index([order])
+}
+
+model ProductCategory {
+  id         String       @id @default(cuid())
+  productId  String
+  categoryId String
+  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   CategoryNode @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, categoryId])
+  @@index([categoryId])
+}
+
+model ProductSpace {
+  id        String  @id @default(cuid())
+  productId String
+  spaceId   String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  space     Space   @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, spaceId])
+  @@index([spaceId])
+}
+
+model ProductCollection {
+  id           String     @id @default(cuid())
+  productId    String
+  collectionId String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, collectionId])
+  @@index([collectionId])
+}
+
+model ProductStyle {
+  id        String  @id @default(cuid())
+  productId String
+  styleId   String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  style     Style   @relation(fields: [styleId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, styleId])
+  @@index([styleId])
+}
+
+/**
+ * Admin-managed product filter attributes (Finish, Color, Light Color / CCT,
+ * Dimmable, Smart Compatible, Width / Size, …). A FilterGroup is a facet; its
+ * FilterValues are the selectable options; ProductFilterValue assigns options
+ * to products. Fully dynamic — new facets/options and their per-product
+ * assignments are managed from the admin panel with no code change.
+ */
+model FilterGroup {
+  id        String        @id @default(cuid())
+  name      String
+  slug      String        @unique
+  order     Int           @default(0)
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  values    FilterValue[]
+
+  @@index([order])
+}
+
+model FilterValue {
+  id        String               @id @default(cuid())
+  groupId   String
+  name      String
+  slug      String
+  order     Int                  @default(0)
+  active    Boolean              @default(true)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  group     FilterGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  products  ProductFilterValue[]
+
+  @@unique([groupId, slug])
+  @@index([groupId])
+  @@index([order])
+}
+
+model ProductFilterValue {
+  id            String      @id @default(cuid())
+  productId     String
+  filterValueId String
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  filterValue   FilterValue @relation(fields: [filterValueId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, filterValueId])
+  @@index([filterValueId])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  finish    String?
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  // Bumps on every quantity change (see updateCartItem/addToCart), so the
+  // abandoned-cart sweep measures actual last activity, not just when the
+  // line was first added.
+  updatedAt DateTime @default(now()) @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId, finish])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  orderNumber      String      @unique
+  userId           String?
+  email            String
+  status           OrderStatus @default(PENDING)
+  subtotal         Decimal     @db.Decimal(10, 2)
+  shipping         Decimal     @default(0) @db.Decimal(10, 2)
+  tax              Decimal     @default(0) @db.Decimal(10, 2)
+  discount         Decimal     @default(0) @db.Decimal(10, 2)
+  storeCreditUsed  Decimal     @default(0) @db.Decimal(10, 2)
+  couponCode       String?
+  total            Decimal     @db.Decimal(10, 2)
+  fullName         String
+  line1            String
+  line2            String?
+  city             String
+  state            String?
+  postalCode       String
+  country          String      @default("United States")
+  phone            String?
+  // Billing address for card AVS (Address Verification Service). Defaults to
+  // the shipping address above when the customer leaves "Same as shipping"
+  // checked, always recorded explicitly either way so the actual address
+  // sent to Stripe for this charge is never ambiguous after the fact.
+  billingFullName   String?
+  billingLine1      String?
+  billingLine2      String?
+  billingCity       String?
+  billingState      String?
+  billingPostalCode String?
+  billingCountry    String?
+  paymentMethod    String      @default("mock")
+  paymentReference String?
+  // Stripe Tax calculation ID for this order's real, jurisdiction-accurate
+  // tax amount (see src/actions/orders.ts). Recorded as an official Tax
+  // Transaction once the order is actually paid (see fulfillOrder), so it's
+  // reflected in Stripe's tax reporting, not just charged silently.
+  taxCalculationId String?
+  taxTransactionId String?
+  // Outbound shipment — set automatically when the order is dispatched (UPS
+  // shipment created). A carrier tracking webhook watches this number and
+  // flips the order to DELIVERED on its own — no manual step required.
+  shippingCarrier  String?
+  trackingNumber   String?     @unique
+  outboundLabelUrl String?
+  dispatchedAt     DateTime?
+  // Delivery — set automatically by the carrier tracking webhook (or, as a
+  // fallback, by an admin manual override). The return window is measured
+  // from this date, not the purchase date.
+  deliveredAt      DateTime?
+  // Zoho Inventory sync — set once this order has been pushed as a sales
+  // order/invoice in Zoho, so the push is idempotent (never double-created).
+  zohoSalesOrderId String?
+  zohoInvoiceId    String?
+  // Set once the UPS tracking # has been pushed into Zoho as a shipped package,
+  // so the shipment sync is idempotent (never double-shipped in Zoho).
+  zohoShipmentId   String?
+  zohoSyncedAt     DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  user             User?       @relation(fields: [userId], references: [id])
+  items            OrderItem[]
+  returns          ReturnRequest[]
+  reviews          Review[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model OrderItem {
+  id          String       @id @default(cuid())
+  orderId     String
+  productId   String?
+  name        String
+  finish      String?
+  image       String
+  unitPrice   Decimal      @db.Decimal(10, 2)
+  quantity    Int
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product?     @relation(fields: [productId], references: [id])
+  returnItems ReturnItem[]
+}
+
+// ── Product Reviews ───────────────────────────────────────────
+model Review {
+  id          String       @id @default(cuid())
+  productId   String
+  userId      String
+  orderId     String?
+  rating      Int
+  title       String?
+  body        String
+  images      String[]
+  // Snapshots taken at submission so the public display is stable even if the
+  // user later changes their profile. Name is shown as "First L.", city from
+  // the purchasing order's shipping address.
+  authorName  String
+  city        String?
+  verified    Boolean      @default(true)
+  status      ReviewStatus @default(PUBLISHED)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order       Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, productId])
+  @@index([productId])
+  @@index([status])
+  @@index([userId])
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+// ── Returns & Exchanges ───────────────────────────────────────
+model ReturnRequest {
+  id             String           @id @default(cuid())
+  returnNumber   String           @unique
+  orderId        String
+  userId         String?
+  email          String
+  status         ReturnStatus     @default(REQUESTED)
+  resolution     ReturnResolution
+  reason         ReturnReason
+  reasonDetail   String?
+  refundAmount   Decimal?         @db.Decimal(10, 2)
+
+  // Return shipping label (UPS)
+  carrier        String           @default("UPS")
+  trackingNumber String?
+  labelUrl       String?
+  labelCreatedAt DateTime?
+
+  adminNotes     String?
+
+  createdAt      DateTime         @default(now())
+  approvedAt     DateTime?
+  shippedAt      DateTime?
+  receivedAt     DateTime?
+  completedAt    DateTime?
+  updatedAt      DateTime         @updatedAt
+
+  order          Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items          ReturnItem[]
+  events         ReturnEvent[]
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+}
+
+model ReturnItem {
+  id          String        @id @default(cuid())
+  returnId    String
+  orderItemId String
+  name        String
+  image       String
+  finish      String?
+  unitPrice   Decimal       @db.Decimal(10, 2)
+  quantity    Int
+  request     ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderItem   OrderItem     @relation(fields: [orderItemId], references: [id])
+
+  @@index([returnId])
+}
+
+model ReturnEvent {
+  id        String        @id @default(cuid())
+  returnId  String
+  status    ReturnStatus
+  note      String?
+  createdAt DateTime      @default(now())
+  request   ReturnRequest @relation(fields: [returnId], references: [id], onDelete: Cascade)
+
+  @@index([returnId])
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  IN_TRANSIT
+  RECEIVED
+  INSPECTING
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum ReturnResolution {
+  REFUND
+  REPLACEMENT
+  STORE_CREDIT
+}
+
+enum ReturnReason {
+  DAMAGED
+  DEFECTIVE
+  WRONG_ITEM
+  NOT_AS_DESCRIBED
+  CHANGED_MIND
+  INCORRECT_SIZE
+  ARRIVED_LATE
+  OTHER
+}
+
+model Coupon {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  percentOff     Int
+  active         Boolean   @default(true)
+  maxRedemptions Int?
+  timesRedeemed  Int       @default(0)
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model Address {
+  id         String  @id @default(cuid())
+  userId     String
+  label      String  @default("Home")
+  fullName   String
+  line1      String
+  line2      String?
+  city       String
+  state      String?
+  postalCode String
+  country    String  @default("United States")
+  phone      String?
+  isDefault  Boolean @default(false)
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ContactSubmission {
+  id            String   @id @default(cuid())
+  name          String
+  email         String
+  projectNature String?
+  brief         String
+  createdAt     DateTime @default(now())
+}
+
+model ConsultationSubmission {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  projectType String?
+  brief       String
+  createdAt   DateTime @default(now())
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model WarrantyRegistration {
+  id              String          @id @default(cuid())
+  userId          String?
+  firstName       String
+  lastName        String
+  email           String
+  phone           String?
+  orderNumber     String
+  productName     String
+  sku             String?
+  serialNumber    String?
+  placeOfPurchase String?
+  purchaseDate    DateTime
+  status          WarrantyStatus  @default(ACTIVE)
+  notes           String?
+  registeredAt    DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([email])
+  @@index([orderNumber])
+  @@index([status])
+}
+
+enum WarrantyStatus {
+  ACTIVE
+  EXPIRED
+  CLAIMED
+}
+
+enum AvailabilityStatus {
+  IN_STOCK
+  LOW_STOCK
+  OUT_OF_STOCK
+  PRE_ORDER
+  COMING_SOON
+  BACKORDERED
+}
+
+/** Disclosed condition for an Open Box special-offer item. */
+enum OpenBoxCondition {
+  LIKE_NEW
+  EXCELLENT
+  GOOD
+}
+
+/**
+ * Admin-managed warranty coverage term, keyed by product type (a fixed set of
+ * slugs incl. "default" for the sitewide fallback). Lets coverage differ by
+ * product type/SKU without a code change, and keeps homepage / product page /
+ * warranty policy copy in sync since they all read from the same rows.
+ */
+model WarrantyTerm {
+  id          String   @id @default(cuid())
+  productType String   @unique
+  label       String   @default("5-Year Warranty")
+  text        String   @default("5 years of coverage on defects in materials and workmanship. See product details and warranty terms.")
+  order       Int      @default(0)
+  updatedAt   DateTime @updatedAt
+}
+
+model LoyaltyAccount {
+  id           String             @id @default(cuid())
+  userId       String             @unique
+  points       Int                @default(0)
+  totalEarned  Int                @default(0)
+  totalSpent   Decimal            @default(0) @db.Decimal(10, 2)
+  tier         VipTier            @default(MEMBER)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions PointTransaction[]
+  storeCredits StoreCredit[]
+}
+
+model PointTransaction {
+  id               String               @id @default(cuid())
+  loyaltyAccountId String
+  type             PointTransactionType
+  points           Int
+  description      String
+  orderId          String?
+  createdAt        DateTime             @default(now())
+  loyaltyAccount   LoyaltyAccount       @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+}
+
+model StoreCredit {
+  id               String         @id @default(cuid())
+  loyaltyAccountId String
+  amount           Decimal        @db.Decimal(10, 2)
+  remaining        Decimal        @db.Decimal(10, 2)
+  reason           String
+  // Who granted this credit, for admin accountability/tracking. Null employeeId
+  // means it wasn't issued by a staff member (customer points redemption, the
+  // automated birthday cron); issuedByName is always set so the history view
+  // has something to show even after an employee record is later deleted.
+  issuedByEmployeeId String?
+  issuedByName       String?
+  // Manual admin removal of an unused credit (e.g. issued in error, or pulled
+  // after sitting unused too long). Distinct from the credit reaching $0
+  // through normal spending on an order, remaining is zeroed the same way but
+  // only a revocation sets these two fields.
+  revokedAt          DateTime?
+  revokedByName      String?
+  expiresAt        DateTime?
+  createdAt        DateTime       @default(now())
+  loyaltyAccount   LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id], onDelete: Cascade)
+}
+
+model ShippingMessage {
+  id        String   @id @default(cuid())
+  active    Boolean  @default(true)
+  message   String   @default("Complimentary Standard Shipping on Eligible Orders")
+  updatedAt DateTime @updatedAt
+}
+
+model HomeBanner {
+  id        String   @id @default(cuid())
+  active    Boolean  @default(false)
+  eyebrow   String?
+  heading   String
+  body      String?
+  ctaLabel  String?
+  ctaHref   String?
+  imageUrl  String
+  align     String   @default("left")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DesignProject {
+  id              String         @id @default(cuid())
+  userId          String?
+  status          DesignStatus   @default(DRAFT)
+
+  // Step 1 — space
+  spaceType       String?
+
+  // Step 2 — project details
+  projectType     String?
+  propertyType    String?
+  projectSize     String?
+  budgetRange     String?
+
+  // Step 3 — style
+  style           String?
+
+  // Step 4 — goals
+  goals           String[]
+
+  // Step 5/6 — AI space analysis + design concepts (structured JSON)
+  analysis        Json?
+  designOptions   Json?
+
+  // Step 7/8 — product recommendations + quantities
+  recommendations Json?
+
+  // Step 9 — Good / Better / Best budget tiers
+  budgetTiers     Json?
+  selectedTier    String?
+
+  // Step 16 — lead capture (CRM)
+  leadName        String?
+  leadEmail       String?
+  leadPhone       String?
+
+  // Step 12 — public gallery (admin-curated)
+  title           String?
+  featured        Boolean        @default(false)
+  galleryCategory String?
+
+  // Step 15 — engagement
+  likes           Int            @default(0)
+
+  // Phase 2 — AI photo renders, keyed by direction ({ "smart-rgb": "https://…" })
+  renders         Json?
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  photos          DesignPhoto[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([featured])
+}
+
+model DesignPhoto {
+  id        String        @id @default(cuid())
+  projectId String
+  url       String
+  angle     String?
+  createdAt DateTime      @default(now())
+  project   DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+enum DesignStatus {
+  DRAFT
+  ANALYZED
+  SAVED
+  CONVERTED
+}
+
+model ThursdayPromotion {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  badge       String
+  promoType   PromoType
+  value       Decimal?  @db.Decimal(10, 2)
+  weekOf      DateTime
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+enum VipTier {
+  MEMBER
+  PREFERRED
+  ELITE
+  BLACK_ELITE
+}
+
+enum PointTransactionType {
+  EARNED
+  REDEEMED
+  BONUS
+  ADJUSTED
+}
+
+enum PromoType {
+  PERCENTAGE_OFF
+  FREE_SHIPPING
+  BONUS_PRODUCT
+  BUNDLE
+  CUSTOM
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Category {
+  outdoor
+  indoor
+  landscape
+  fans
+  smart
+  power
+  kitchenbath
+}
+
+/**
+ * Order lifecycle.
+ *
+ * PENDING            — created, payment not confirmed.
+ * PAID               — payment confirmed. Shown as "New Order / Paid". NOT shipped.
+ * SENT_TO_WAREHOUSE  — admin pushed it to Zoho for fulfillment. Shown as
+ *                      "Processing at Warehouse". The warehouse has the order;
+ *                      it has NOT shipped and has no tracking number yet.
+ * DISPATCHED         — SHIPPED. Only ever set once a REAL carrier + tracking
+ *                      number comes back from Zoho (or is entered manually by an
+ *                      admin). This is what triggers the shipping confirmation email.
+ * DELIVERED          — carrier confirmed delivery.
+ */
+enum OrderStatus {
+  PENDING
+  PAID
+  SENT_TO_WAREHOUSE
+  IN_PRODUCTION
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
