@@ -1,24 +1,9 @@
 {
   "crons": [
-    {
-      "path": "/api/cron/poll-tracking",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/cron/sync-zoho-stock",
-      "schedule": "0 12 * * *"
-    },
-    {
-      "path": "/api/cron/poll-zoho-shipments",
-      "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/cron/birthday-gifts",
-      "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/cron/abandoned-cart",
-      "schedule": "*/5 * * * *"
-    }
+    { "path": "/api/cron/poll-tracking", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/sync-zoho-stock", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/poll-zoho-shipments", "schedule": "0 6 * * *" },
+    { "path": "/api/cron/birthday-gifts", "schedule": "0 9 * * *" },
+    { "path": "/api/cron/abandoned-cart", "schedule": "0 18 * * *" }
   ]
 }
