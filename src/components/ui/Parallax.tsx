@@ -3,10 +3,13 @@
 import { useRef, type ReactNode } from "react";
 import { gsap, useGSAP, prefersReducedMotion } from "@/lib/gsap";
 
-/** Clips its content and drifts it vertically against the scroll. `amount` is a percentage of its height. */
+/**
+ * Clips its content and drifts it vertically against the scroll. `amount` is a
+ * percentage of its height. Pass the positioning (relative/absolute) in className.
+ */
 export default function Parallax({
   children,
-  className = "",
+  className = "relative",
   amount = 8,
 }: {
   children: ReactNode;
@@ -32,7 +35,7 @@ export default function Parallax({
   );
 
   return (
-    <div ref={ref} className={`relative overflow-hidden ${className}`}>
+    <div ref={ref} className={`overflow-hidden ${className}`}>
       <div data-parallax-layer className="absolute inset-x-0 -inset-y-[12%]">
         {children}
       </div>
