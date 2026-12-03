@@ -2,6 +2,7 @@ import { getNavCategories, getActiveSpaces, getActiveCollections } from "@/lib/t
 import { getActiveShippingMessage } from "@/lib/shipping-message";
 import { getDefaultWarrantyTerm } from "@/lib/warranty-terms";
 import { KITCHEN_BATH_SLUG } from "@/lib/kitchen-bath";
+import { resolveCategoryImage } from "@/lib/category-images";
 import HeaderClient from "@/components/layout/HeaderClient";
 
 /**
@@ -29,6 +30,7 @@ export default async function Header() {
     .map((c) => ({
       title: c.name,
       href: c.href,
+      image: resolveCategoryImage(c.slug, c.image),
       items: c.children.map((child) => ({ label: child.name, href: child.href })),
     }));
   const shopBySpace = spaces.map((s) => ({ label: s.name, href: s.href }));

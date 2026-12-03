@@ -1,206 +1,482 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Logo from "@/components/ui/Logo";
 import CartBadge from "@/components/layout/CartBadge";
+import { gsap, ScrollTrigger, useGSAP, prefersReducedMotion } from "@/lib/gsap";
 
 export type NavCollectionGroup = {
   title: string;
   href: string;
+  image: string;
   items: { label: string; href: string }[];
 };
 export type NavLinkItem = { label: string; href: string };
 
-/* ── Brand lockup ── */
+const NAV_LEFT: NavLinkItem[] = [
+  { label: "Kitchen & Bath", href: "/kitchen-bath" },
+  { label: "Offers", href: "/special-offers" },
+];
 
-function ThhLogo() {
+const NAV_RIGHT: NavLinkItem[] = [
+  { label: "Design My Space", href: "/design" },
+  { label: "Trade", href: "/trade" },
+];
+
+const UTILITY_LINKS: NavLinkItem[] = [
+  { label: "Track Order", href: "/track-order" },
+  { label: "Book a Consultation", href: "/contact" },
+];
+
+const DISCOVER_LINKS: NavLinkItem[] = [
+  { label: "Design My Space", href: "/design" },
+  { label: "Designers", href: "/designers" },
+  { label: "Journal", href: "/journal" },
+  { label: "Membership", href: "/membership" },
+];
+
+const STATIC_ANNOUNCEMENTS = ["Trade program, preferential pricing for designers"];
+
+const ANNOUNCEMENT_INTERVAL_MS = 5000;
+const MEGA_CLOSE_DELAY_MS = 140;
+
+/* ── Icons ── */
+
+function Icon({ d, size = 18 }: { d: ReactNode; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {d}
+    </svg>
+  );
+}
+
+const SearchIcon = () => <Icon d={<><circle cx="11" cy="11" r="7.5" /><path d="m20.5 20.5-4.2-4.2" /></>} />;
+const UserIcon = () => <Icon d={<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>} />;
+const HeartIcon = () => (
+  <Icon d={<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />} />
+);
+const CloseIcon = () => <Icon size={22} d={<path d="M18 6 6 18M6 6l12 12" />} />;
+
+/* ── Pieces ── */
+
+function NavItem({ link, active }: { link: NavLinkItem; active: boolean }) {
   return (
     <Link
-      href="/"
-      className="flex flex-col items-center leading-none flex-shrink-0 group transition-opacity duration-300 hover:opacity-80"
-      aria-label="THH Living, home"
+      href={link.href}
+      aria-current={active ? "page" : undefined}
+      className={`group relative py-2 text-[12px] font-medium uppercase tracking-[0.2em] transition-colors duration-300 ${
+        active ? "text-warm-white" : "text-warm-white/75 hover:text-warm-white"
+      }`}
     >
-      <Logo variant="compact" />
+      {link.label}
+      <span
+        aria-hidden
+        className={`absolute inset-x-0 -bottom-0.5 h-px origin-center bg-gold-bright transition-transform duration-500 ease-out ${
+          active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+        }`}
+      />
     </Link>
   );
 }
 
-/* ── Icons ── */
-
-function SearchIcon() {
+function IconLink({ href, label, children, className = "" }: { href: string; label: string; children: ReactNode; className?: string }) {
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.35-4.35" />
-    </svg>
+    <Link
+      href={href}
+      aria-label={label}
+      className={`flex size-10 items-center justify-center rounded-full text-warm-white transition-colors duration-300 hover:bg-warm-white/10 hover:text-gold-bright ${className}`}
+    >
+      {children}
+    </Link>
   );
 }
 
-function UserIcon() {
+function Announcements({ messages }: { messages: string[] }) {
+  const [index, setIndex] = useState(0);
+  const textRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (messages.length < 2) return;
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % messages.length), ANNOUNCEMENT_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [messages.length]);
+
+  useGSAP(
+    () => {
+      if (!textRef.current || prefersReducedMotion()) return;
+      gsap.fromTo(textRef.current, { yPercent: 110, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.7, ease: "power3.out" });
+    },
+    { dependencies: [index] }
+  );
+
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
+    <p className="min-w-0 overflow-hidden">
+      <span ref={textRef} className="block truncate">
+        <span aria-hidden className="mr-2.5 text-gold-bright">✦</span>
+        {messages[index]}
+      </span>
+    </p>
   );
 }
-
-function HeartIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
-    </svg>
-  );
-}
-
-function MenuIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-      <line x1="3" y1="8" x2="21" y2="8" />
-      <line x1="3" y1="16" x2="21" y2="16" />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg width="9" height="6" viewBox="0 0 9 6" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" aria-hidden="true" className="mt-px transition-transform duration-300 group-hover/nav:rotate-180">
-      <path d="M1 1l3.5 3.5L8 1" />
-    </svg>
-  );
-}
-
-/**
- * Top-level links either side of the logo. The first NAV_SPLIT entries render
- * to the left (after the Collections mega-menu trigger), the rest to the
- * right, so keep the two sides visually balanced when adding to this list.
- *
- * Kitchen & Bath is its own department rather than a lighting collection, so
- * it sits here beside Collections instead of inside the mega-menu.
- */
-const SECONDARY_NAV = [
-  { label: "Kitchen & Bath", href: "/kitchen-bath" },
-  { label: "Special Offers", href: "/special-offers" },
-  { label: "Design My Space", href: "/design" },
-  { label: "Designers", href: "/designers" },
-  { label: "Trade", href: "/trade" },
-];
-
-/** How many SECONDARY_NAV entries render left of the logo. */
-const NAV_SPLIT = 3;
-
-const STATIC_ANNOUNCEMENTS = [
-  "Trade program, preferential pricing for designers",
-];
-
-/* ── Mega-menu panel ── */
 
 function MegaMenu({
-  mainCollections,
+  id,
+  panelRef,
+  collections,
   shopBySpace,
   featured,
-  open,
-  onLinkClick,
+  onNavigate,
+  onPointerEnter,
+  onPointerLeave,
 }: {
-  mainCollections: NavCollectionGroup[];
+  id: string;
+  panelRef: RefObject<HTMLDivElement | null>;
+  collections: NavCollectionGroup[];
   shopBySpace: NavLinkItem[];
   featured: NavLinkItem[];
-  open: boolean;
-  onLinkClick: () => void;
+  onNavigate: () => void;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
 }) {
+  const [active, setActive] = useState(0);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const current = collections[active] ?? collections[0];
+
+  useGSAP(
+    () => {
+      if (!detailRef.current || prefersReducedMotion()) return;
+      gsap.fromTo(
+        detailRef.current.querySelectorAll("[data-mega-sub]"),
+        { y: 10, autoAlpha: 0 },
+        { y: 0, autoAlpha: 1, duration: 0.45, stagger: 0.03, ease: "power3.out" }
+      );
+      gsap.fromTo(
+        detailRef.current.querySelector("[data-mega-image]"),
+        { scale: 1.06, autoAlpha: 0.4 },
+        { scale: 1, autoAlpha: 1, duration: 0.8, ease: "power3.out" }
+      );
+    },
+    { dependencies: [active], scope: detailRef }
+  );
+
+  if (!current) return null;
+
   return (
     <div
-      onClick={onLinkClick}
-      className={`${open ? "visible opacity-100" : "invisible opacity-0"} transition-all duration-300 absolute left-0 right-0 top-full pt-5 z-40`}
+      ref={panelRef}
+      id={id}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      className="absolute inset-x-0 top-full hidden"
     >
-      {/* max-h + overflow-y-auto: the column count and each column's item
-          list both grow as an admin adds categories/spaces/collections in
-          Admin -> Categories, with no code change, so the panel's total
-          height isn't fixed. Without a scroll boundary here, a panel taller
-          than the viewport just got silently clipped at the bottom of the
-          screen with no way to reach the rest, this menu is positioned
-          relative to the fixed header (see the "static" comment above), so
-          the page's own scroll never moves it into view. */}
-      <div className="bg-night/95 backdrop-blur-md border-y border-hairline shadow-[0_30px_80px_rgba(0,0,0,0.6)] max-h-[calc(100vh-110px)] overflow-y-auto mega-menu-scroll">
-        <div className="max-w-[1500px] mx-auto px-6 lg:px-12 py-12">
-          {/* Main collections, always one row: divides evenly across however
-              many active main categories exist, so adding/removing one in
-              Admin -> Categories never leaves an orphaned column wrapping
-              under a taller neighbor. */}
-          <div className="flex gap-x-8 gap-y-10">
-            {mainCollections.map((col) => (
-              <div key={col.title} className="flex-1 min-w-0">
-                <Link
-                  href={col.href}
-                  className="block font-serif text-[18px] font-light text-warm-white hover:text-gold-soft transition-colors duration-300 mb-1"
-                >
-                  {col.title}
-                </Link>
-                <span className="block h-px w-8 bg-gold-soft/40 mb-4" />
-                <ul className="space-y-2.5">
-                  {col.items.map((item) => (
-                    <li key={item.label}>
-                      <Link
-                        href={item.href}
-                        className="text-[12px] font-light text-warm-white/85 hover:text-gold-soft transition-colors duration-200"
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+      <div className="border-y border-hairline bg-[#1a1712]/97 shadow-[0_40px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+        <div className="mega-menu-scroll mx-auto grid max-h-[calc(100vh-140px)] max-w-375 grid-cols-[220px_1fr_380px] gap-12 overflow-y-auto px-12 py-12 xl:grid-cols-[260px_1fr_440px]">
+          <ul className="flex flex-col gap-1" aria-label="Collections">
+            {collections.map((col, i) => {
+              const selected = i === active;
+              return (
+                <li key={col.title} data-mega-item>
+                  <Link
+                    href={col.href}
+                    onClick={onNavigate}
+                    onPointerEnter={() => setActive(i)}
+                    onFocus={() => setActive(i)}
+                    className={`group flex items-center gap-3 py-2 font-serif text-[22px] leading-tight transition-colors duration-300 xl:text-[24px] ${
+                      selected ? "text-warm-white" : "text-warm-muted hover:text-warm-white"
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className={`h-px bg-gold-bright transition-all duration-500 ${selected ? "w-6" : "w-0 group-hover:w-3"}`}
+                    />
+                    {col.title}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
 
-          {/* Shop by Space + Featured */}
-          <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-8 lg:gap-12 mt-12 pt-10 border-t border-hairline">
-            <div>
-              <p className="text-[11px] tracking-[0.22em] uppercase font-light text-gold-soft mb-4">
-                Shop by Space
+          <div ref={detailRef} className="contents">
+            <div data-mega-item className="min-w-0 border-l border-hairline pl-12">
+              <p data-mega-sub className="mb-6 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold-bright">
+                {current.title}
               </p>
-              <ul className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-2.5">
-                {shopBySpace.map((s) => (
-                  <li key={s.label}>
+              <ul className="grid grid-cols-2 gap-x-10 gap-y-3.5">
+                {current.items.map((item) => (
+                  <li key={item.href} data-mega-sub>
                     <Link
-                      href={s.href}
-                      className="text-[12px] font-light text-warm-white/85 hover:text-gold-soft transition-colors duration-200"
+                      href={item.href}
+                      onClick={onNavigate}
+                      className="text-[15px] text-warm-white/85 transition-colors duration-200 hover:text-gold-bright"
                     >
-                      {s.label}
+                      {item.label}
                     </Link>
                   </li>
                 ))}
               </ul>
+              <Link
+                data-mega-sub
+                href={current.href}
+                onClick={onNavigate}
+                className="group mt-9 inline-flex items-center gap-2.5 border-b border-warm-white/30 pb-1.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-warm-white transition-colors hover:border-gold-bright hover:text-gold-bright"
+              >
+                Shop all {current.title}
+                <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+              </Link>
             </div>
-            <div className="lg:border-l border-hairline lg:pl-12">
-              <p className="text-[11px] tracking-[0.22em] uppercase font-light text-gold-soft mb-4">
-                Featured
-              </p>
-              <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+
+            <Link
+              data-mega-item
+              href={current.href}
+              onClick={onNavigate}
+              className="group relative block aspect-4/3 overflow-hidden bg-night"
+            >
+              <span data-mega-image className="absolute inset-0">
+                <Image
+                  src={current.image}
+                  alt=""
+                  fill
+                  sizes="440px"
+                  className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
+                />
+              </span>
+              <span aria-hidden className="absolute inset-0 bg-linear-to-t from-night/85 via-night/10 to-transparent" />
+              <span className="absolute inset-x-6 bottom-5 flex items-end justify-between">
+                <span className="font-serif text-[24px] text-warm-white">{current.title}</span>
+                <span aria-hidden className="text-warm-white transition-transform duration-300 group-hover:translate-x-1">→</span>
+              </span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="border-t border-hairline">
+          <div className="mx-auto flex max-w-375 flex-wrap items-center justify-between gap-x-12 gap-y-5 px-12 py-6">
+            {shopBySpace.length > 0 && (
+              <div data-mega-item className="flex flex-wrap items-center gap-2">
+                <span className="mr-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-warm-muted">Shop by space</span>
+                {shopBySpace.slice(0, 8).map((s) => (
+                  <Link
+                    key={s.href}
+                    href={s.href}
+                    onClick={onNavigate}
+                    className="rounded-full border border-warm-white/15 px-3.5 py-1.5 text-[13px] text-warm-white/85 transition-colors duration-300 hover:border-gold-bright hover:text-gold-bright"
+                  >
+                    {s.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+            {featured.length > 0 && (
+              <div data-mega-item className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.24em] text-warm-muted">Featured</span>
                 {featured.map((f) => (
-                  <li key={f.label}>
-                    <Link
-                      href={f.href}
-                      className="text-[12px] font-light text-warm-white/85 hover:text-gold-soft transition-colors duration-200"
-                    >
-                      {f.label}
-                    </Link>
-                  </li>
+                  <Link
+                    key={f.href}
+                    href={f.href}
+                    onClick={onNavigate}
+                    className="text-[13px] text-warm-white/85 transition-colors hover:text-gold-bright"
+                  >
+                    {f.label}
+                  </Link>
                 ))}
-              </ul>
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function MobileMenu({
+  open,
+  onClose,
+  collections,
+  shopBySpace,
+}: {
+  open: boolean;
+  onClose: () => void;
+  collections: NavCollectionGroup[];
+  shopBySpace: NavLinkItem[];
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  useGSAP(
+    () => {
+      const root = rootRef.current;
+      if (!root) return;
+      const reduced = prefersReducedMotion();
+      if (open) {
+        gsap.set(root, { display: "flex" });
+        if (reduced) {
+          gsap.set(root, { autoAlpha: 1 });
+        } else {
+          gsap.fromTo(root, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: "power2.out" });
+          gsap.fromTo(
+            root.querySelectorAll("[data-drawer-item]"),
+            { y: 26, autoAlpha: 0 },
+            { y: 0, autoAlpha: 1, duration: 0.6, stagger: 0.045, delay: 0.1, ease: "power3.out" }
+          );
+        }
+        closeRef.current?.focus();
+      } else {
+        gsap.to(root, {
+          autoAlpha: 0,
+          duration: reduced ? 0 : 0.25,
+          ease: "power2.in",
+          onComplete: () => {
+            gsap.set(root, { display: "none" });
+          },
+        });
+      }
+    },
+    { dependencies: [open], scope: rootRef }
+  );
+
+  useGSAP(
+    () => {
+      const root = rootRef.current;
+      if (!root) return;
+      root.querySelectorAll<HTMLElement>("[data-accordion]").forEach((panel) => {
+        const isOpen = panel.dataset.accordion === expanded;
+        gsap.to(panel, {
+          height: isOpen ? "auto" : 0,
+          duration: prefersReducedMotion() ? 0 : 0.45,
+          ease: "power3.inOut",
+        });
+      });
+    },
+    { dependencies: [expanded], scope: rootRef }
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      id="mobile-menu"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menu"
+      className="fixed inset-0 z-60 hidden flex-col bg-night lg:hidden"
+    >
+      <div className="flex h-18 shrink-0 items-center justify-between border-b border-hairline px-5">
+        <Link href="/" onClick={onClose} aria-label="THH Living, home">
+          <Logo variant="compact" />
+        </Link>
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close menu"
+          className="flex size-11 items-center justify-center rounded-full text-warm-white transition-colors hover:bg-warm-white/10"
+        >
+          <CloseIcon />
+        </button>
+      </div>
+
+      <nav aria-label="Mobile" className="flex-1 overflow-y-auto px-6 pb-10 pt-4">
+        <ul>
+          {collections.map((col) => {
+            const isOpen = expanded === col.title;
+            return (
+              <li key={col.title} data-drawer-item className="border-b border-hairline">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setExpanded(isOpen ? null : col.title)}
+                  className="flex w-full items-center justify-between py-5 text-left font-serif text-[26px] text-warm-white"
+                >
+                  {col.title}
+                  <span
+                    aria-hidden
+                    className={`text-[22px] text-gold-bright transition-transform duration-300 ${isOpen ? "rotate-45" : ""}`}
+                  >
+                    +
+                  </span>
+                </button>
+                <div data-accordion={col.title} className="h-0 overflow-hidden">
+                  <ul className="grid grid-cols-2 gap-x-6 gap-y-3.5 pb-6">
+                    {col.items.map((item) => (
+                      <li key={item.href}>
+                        <Link href={item.href} onClick={onClose} className="text-[15px] text-warm-muted transition-colors hover:text-gold-bright">
+                          {item.label}
+                        </Link>
+                      </li>
+                    ))}
+                    <li className="col-span-2">
+                      <Link
+                        href={col.href}
+                        onClick={onClose}
+                        className="text-[12px] font-semibold uppercase tracking-[0.18em] text-gold-bright"
+                      >
+                        Shop all {col.title} →
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+            );
+          })}
+          {[...NAV_LEFT, ...NAV_RIGHT].map((link) => (
+            <li key={link.href} data-drawer-item className="border-b border-hairline">
+              <Link href={link.href} onClick={onClose} className="block py-5 font-serif text-[26px] text-warm-white">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        {shopBySpace.length > 0 && (
+          <div data-drawer-item className="mt-9">
+            <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-warm-muted">Shop by space</p>
+            <div className="flex flex-wrap gap-2">
+              {shopBySpace.map((s) => (
+                <Link
+                  key={s.href}
+                  href={s.href}
+                  onClick={onClose}
+                  className="rounded-full border border-warm-white/15 px-4 py-2 text-[14px] text-warm-white/85"
+                >
+                  {s.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <Link
+          data-drawer-item
+          href="/contact"
+          onClick={onClose}
+          className="mt-10 flex h-14 items-center justify-center gap-3 bg-gold-bright text-[13px] font-bold uppercase tracking-[0.16em] text-ink"
+        >
+          Book a Consultation →
+        </Link>
+        <div data-drawer-item className="mt-8 grid grid-cols-2 gap-3 text-[13px] uppercase tracking-[0.16em] text-warm-muted">
+          <Link href="/account" onClick={onClose} className="py-2 hover:text-warm-white">Account</Link>
+          <Link href="/wishlist" onClick={onClose} className="py-2 hover:text-warm-white">Wishlist</Link>
+          <Link href="/track-order" onClick={onClose} className="py-2 hover:text-warm-white">Track Order</Link>
+          {DISCOVER_LINKS.slice(1).map((l) => (
+            <Link key={l.href} href={l.href} onClick={onClose} className="py-2 hover:text-warm-white">
+              {l.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }
@@ -220,198 +496,259 @@ export default function HeaderClient({
   shippingMessage: string;
   warrantyAnnouncement: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
-  const announcements = [shippingMessage, warrantyAnnouncement, ...STATIC_ANNOUNCEMENTS];
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const headerRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const lockedRef = useRef(false);
+
+  const announcements = [shippingMessage, warrantyAnnouncement, ...STATIC_ANNOUNCEMENTS].filter(Boolean);
+  const solid = !isHome || scrolled || megaOpen;
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  }, []);
+  const openMega = useCallback(() => {
+    cancelClose();
+    setMegaOpen(true);
+  }, [cancelClose]);
+  const scheduleClose = useCallback(() => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setMegaOpen(false), MEGA_CLOSE_DELAY_MS);
+  }, [cancelClose]);
+  const closeAll = useCallback(() => {
+    cancelClose();
+    setMegaOpen(false);
+    setMobileOpen(false);
+  }, [cancelClose]);
+
+  useEffect(() => cancelClose, [cancelClose]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    lockedRef.current = megaOpen || mobileOpen;
+    if (lockedRef.current && headerRef.current) gsap.to(headerRef.current, { yPercent: 0, duration: 0.3, overwrite: true });
+  }, [megaOpen, mobileOpen]);
+
+  useEffect(() => {
+    document.documentElement.style.overflow = mobileOpen ? "hidden" : "";
+    return () => {
+      document.documentElement.style.overflow = "";
+    };
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!megaOpen && !mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const wasMega = megaOpen;
+      closeAll();
+      if (wasMega) triggerRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [megaOpen, mobileOpen, closeAll]);
+
+  // Hide on scroll down, reveal on scroll up.
+  useGSAP(
+    () => {
+      const header = headerRef.current;
+      if (!header) return;
+      const trigger = ScrollTrigger.create({
+        start: 0,
+        end: "max",
+        onUpdate: (self) => {
+          const y = self.scroll();
+          setScrolled(y > 12);
+          if (lockedRef.current) return;
+          const hide = self.direction === 1 && y > 260;
+          gsap.to(header, {
+            yPercent: hide ? -100 : 0,
+            duration: prefersReducedMotion() ? 0 : 0.5,
+            ease: "power3.out",
+            overwrite: true,
+          });
+        },
+      });
+      setScrolled(window.scrollY > 12);
+      return () => trigger.kill();
+    },
+    { scope: headerRef }
+  );
+
+  // Mega-menu reveal.
+  useGSAP(
+    () => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const reduced = prefersReducedMotion();
+      if (megaOpen) {
+        gsap.set(panel, { display: "block" });
+        if (reduced) return;
+        gsap.fromTo(panel, { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.6, ease: "power4.out" });
+        gsap.fromTo(
+          panel.querySelectorAll("[data-mega-item]"),
+          { y: 16, autoAlpha: 0 },
+          { y: 0, autoAlpha: 1, duration: 0.55, stagger: 0.035, delay: 0.12, ease: "power3.out" }
+        );
+      } else {
+        gsap.to(panel, {
+          clipPath: "inset(0% 0% 100% 0%)",
+          duration: reduced ? 0 : 0.35,
+          ease: "power3.in",
+          onComplete: () => {
+            gsap.set(panel, { display: "none" });
+          },
+        });
+      }
+    },
+    { dependencies: [megaOpen] }
+  );
+
+  const shopActive = pathname.startsWith("/collections");
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50">
-        {/* Announcement marquee, light theme for contrast against the dark nav */}
-        <div className="marquee-track overflow-hidden bg-ivory border-b border-line-light">
-          <div className="flex w-max animate-marquee">
-            {[...announcements, ...announcements].map((line, i) => (
-              <span
-                key={i}
-                className="flex items-center gap-3 px-10 py-2.5 text-[11px] tracking-[0.22em] uppercase font-medium text-ink-muted whitespace-nowrap"
-              >
-                <span className="text-gold-ink">✦</span>
-                {line}
-              </span>
-            ))}
+      <header ref={headerRef} className="fixed inset-x-0 top-0 z-50">
+        {/* Utility bar */}
+        <div
+          className={`border-b text-[11px] uppercase tracking-[0.2em] transition-colors duration-500 ${
+            solid ? "border-hairline bg-[#0f0d0a] text-warm-muted" : "border-warm-white/10 bg-black/25 text-warm-white/80"
+          }`}
+        >
+          <div className="mx-auto flex h-9 max-w-375 items-center justify-center gap-8 px-5 lg:justify-between lg:px-12">
+            <Announcements messages={announcements} />
+            <nav aria-label="Utility" className="hidden shrink-0 items-center gap-7 lg:flex">
+              {UTILITY_LINKS.map((l) => (
+                <Link key={l.href} href={l.href} className="transition-colors hover:text-gold-bright">
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
           </div>
         </div>
 
         {/* Main bar */}
         <div
-          className={`transition-all duration-500 ${
-            scrolled
-              ? "bg-night/85 backdrop-blur-md border-b border-hairline shadow-[0_8px_40px_rgba(0,0,0,0.45)]"
-              : "bg-night border-b border-hairline/40"
+          className={`border-b transition-[background-color,border-color,box-shadow] duration-500 ${
+            solid
+              ? "border-hairline bg-night/92 shadow-[0_12px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl"
+              : "border-warm-white/10 bg-transparent"
           }`}
         >
-          <div className="max-w-[1500px] mx-auto px-6 lg:px-12">
-            <div
-              className={`grid grid-cols-[1fr_auto_1fr] items-center transition-[height] duration-500 ${
-                scrolled ? "h-[64px] lg:h-[72px]" : "h-[78px] lg:h-[88px]"
-              }`}
-            >
-
-              {/* Left: nav (desktop) / menu (mobile) */}
-              <div className="flex items-center">
+          <div className="mx-auto grid h-18 max-w-375 grid-cols-[1fr_auto_1fr] items-center px-3 sm:px-5 lg:h-21 lg:px-12">
+            <div className="flex items-center gap-9">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open menu"
+                aria-expanded={mobileOpen}
+                aria-controls="mobile-menu"
+                className="flex size-11 items-center justify-center rounded-full text-warm-white transition-colors hover:bg-warm-white/10 lg:hidden"
+              >
+                <Icon size={22} d={<path d="M4 8h16M4 16h11" />} />
+              </button>
+              <nav aria-label="Main" className="hidden items-center gap-9 lg:flex">
                 <button
-                  className="lg:hidden text-warm-white"
-                  aria-label={open ? "Close menu" : "Open menu"}
-                  onClick={() => setOpen(!open)}
+                  ref={triggerRef}
+                  type="button"
+                  aria-expanded={megaOpen}
+                  aria-controls="mega-menu"
+                  onClick={() => (megaOpen ? setMegaOpen(false) : openMega())}
+                  onPointerEnter={openMega}
+                  onPointerLeave={scheduleClose}
+                  className={`group relative flex items-center gap-2 py-2 text-[12px] font-medium uppercase tracking-[0.2em] transition-colors duration-300 ${
+                    megaOpen || shopActive ? "text-warm-white" : "text-warm-white/75 hover:text-warm-white"
+                  }`}
                 >
-                  {open ? <CloseIcon /> : <MenuIcon />}
+                  Shop
+                  <svg
+                    width="9"
+                    height="6"
+                    viewBox="0 0 9 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                    className={`transition-transform duration-300 ${megaOpen ? "rotate-180" : ""}`}
+                  >
+                    <path d="M1 1l3.5 3.5L8 1" />
+                  </svg>
+                  <span
+                    aria-hidden
+                    className={`absolute inset-x-0 -bottom-0.5 h-px origin-center bg-gold-bright transition-transform duration-500 ${
+                      megaOpen || shopActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+                    }`}
+                  />
                 </button>
-                <nav className="hidden lg:flex items-center gap-8">
-                  {/* Collections, triggers mega-menu */}
-                  <div
-                    className="group/nav static"
-                    onMouseEnter={() => setMegaOpen(true)}
-                    onMouseLeave={() => setMegaOpen(false)}
-                  >
-                    <Link
-                      href="/collections"
-                      className="nav-link flex items-center gap-1.5 text-[11px] tracking-[0.22em] uppercase font-medium text-warm-muted hover:text-warm-white transition-colors duration-300"
-                    >
-                      Collections
-                      <ChevronIcon />
-                    </Link>
-                    <MegaMenu
-                      mainCollections={mainCollections}
-                      shopBySpace={shopBySpace}
-                      featured={featured}
-                      open={megaOpen}
-                      onLinkClick={() => setMegaOpen(false)}
-                    />
-                  </div>
-                  {SECONDARY_NAV.slice(0, NAV_SPLIT).map((link) => (
-                    <Link
-                      key={link.label}
-                      href={link.href}
-                      className="nav-link text-[11px] tracking-[0.22em] uppercase font-medium text-warm-muted hover:text-warm-white transition-colors duration-300"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                </nav>
-              </div>
+                {NAV_LEFT.map((link) => (
+                  <NavItem key={link.href} link={link} active={pathname.startsWith(link.href)} />
+                ))}
+              </nav>
+            </div>
 
-              {/* Center: logo */}
-              <ThhLogo />
+            <Link
+              href="/"
+              aria-label="THH Living, home"
+              onClick={closeAll}
+              className="flex shrink-0 justify-center transition-opacity duration-300 hover:opacity-80"
+            >
+              <Logo variant="compact" />
+            </Link>
 
-              {/* Right: nav + CTA + icons */}
-              <div className="flex items-center justify-end gap-5 lg:gap-7">
-                <nav className="hidden lg:flex items-center gap-7">
-                  {SECONDARY_NAV.slice(NAV_SPLIT).map((link) => (
-                    <Link
-                      key={link.label}
-                      href={link.href}
-                      className="nav-link text-[11px] tracking-[0.22em] uppercase font-medium text-warm-muted hover:text-warm-white transition-colors duration-300"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                  <Link
-                    href="/contact"
-                    className="group inline-flex items-center gap-2 bg-gold-soft text-night text-[10.5px] tracking-[0.22em] uppercase font-semibold px-5 py-2.5 rounded-sm hover:bg-gold-bright transition-colors duration-300 shadow-[0_4px_18px_rgba(184,147,90,0.28)]"
-                  >
-                    Book a Consultation
-                    <span className="transition-transform duration-300 group-hover:translate-x-0.5">→</span>
-                  </Link>
-                </nav>
-                <div className="flex items-center gap-5 text-warm-white">
-                  <Link href="/search" aria-label="Search" className="hover:text-gold-soft transition-colors duration-300">
-                    <SearchIcon />
-                  </Link>
-                  <Link href="/wishlist" aria-label="Wishlist" className="hidden sm:block hover:text-gold-soft transition-colors duration-300">
-                    <HeartIcon />
-                  </Link>
-                  <Link href="/account" aria-label="Account" className="hidden sm:block hover:text-gold-soft transition-colors duration-300">
-                    <UserIcon />
-                  </Link>
+            <div className="flex items-center justify-end gap-9">
+              <nav aria-label="Secondary" className="hidden items-center gap-9 xl:flex">
+                {NAV_RIGHT.map((link) => (
+                  <NavItem key={link.href} link={link} active={pathname.startsWith(link.href)} />
+                ))}
+              </nav>
+              <div className="flex items-center gap-0.5 sm:gap-1">
+                <IconLink href="/search" label="Search">
+                  <SearchIcon />
+                </IconLink>
+                <IconLink href="/account" label="Account" className="hidden sm:flex">
+                  <UserIcon />
+                </IconLink>
+                <IconLink href="/wishlist" label="Wishlist" className="hidden sm:flex">
+                  <HeartIcon />
+                </IconLink>
+                <span className="flex size-10 items-center justify-center text-warm-white">
                   <CartBadge />
-                </div>
+                </span>
               </div>
-
             </div>
           </div>
         </div>
+
+        <MegaMenu
+          id="mega-menu"
+          panelRef={panelRef}
+          collections={mainCollections}
+          shopBySpace={shopBySpace}
+          featured={featured}
+          onNavigate={closeAll}
+          onPointerEnter={cancelClose}
+          onPointerLeave={scheduleClose}
+        />
       </header>
 
-      {/* Mobile overlay */}
-      {open && (
-        <div className="fixed inset-0 z-40 bg-night pt-[132px] overflow-y-auto lg:hidden animate-fade-in">
-          <nav className="flex flex-col px-8 py-8">
-            {mainCollections.map((col, i) => {
-              const isOpen = expanded === col.title;
-              return (
-                <div key={col.title} className="border-b border-hairline animate-rise" style={{ animationDelay: `${80 + i * 50}ms` }}>
-                  <button
-                    onClick={() => setExpanded(isOpen ? null : col.title)}
-                    className="w-full flex items-center justify-between py-5 font-serif text-[26px] font-light text-warm-white"
-                  >
-                    {col.title}
-                    <span className={`text-gold-soft text-lg transition-transform duration-300 ${isOpen ? "rotate-45" : ""}`}>+</span>
-                  </button>
-                  {isOpen && (
-                    <ul className="pb-5 pl-1 space-y-3 animate-fade-in">
-                      {col.items.map((item) => (
-                        <li key={item.label}>
-                          <Link
-                            href={item.href}
-                            onClick={() => setOpen(false)}
-                            className="text-[13px] font-light text-warm-muted hover:text-gold-soft transition-colors"
-                          >
-                            {item.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
+      {/* Dims the page behind the open mega-menu; click to dismiss. */}
+      <div
+        aria-hidden
+        onClick={() => setMegaOpen(false)}
+        className={`fixed inset-0 z-40 hidden bg-black/45 backdrop-blur-[2px] transition-opacity duration-500 lg:block ${
+          megaOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      />
 
-            {SECONDARY_NAV.map((link, i) => (
-              <Link
-                key={link.label}
-                href={link.href}
-                className="font-serif text-2xl font-light text-warm-white border-b border-hairline py-5 hover:text-gold-soft transition-colors animate-rise"
-                style={{ animationDelay: `${340 + i * 50}ms` }}
-                onClick={() => setOpen(false)}
-              >
-                {link.label}
-              </Link>
-            ))}
-
-            <Link
-              href="/contact"
-              onClick={() => setOpen(false)}
-              className="mt-8 inline-flex items-center justify-center gap-3 border border-gold-soft/60 text-gold-soft text-[11px] tracking-[0.24em] uppercase font-light px-8 py-4 hover:bg-gold-soft hover:text-night transition-colors duration-300"
-            >
-              Book a Consultation
-            </Link>
-            <div className="flex gap-8 mt-8 text-[11px] tracking-[0.24em] uppercase text-warm-muted">
-              <Link href="/wishlist" onClick={() => setOpen(false)} className="hover:text-warm-white">Wishlist</Link>
-              <Link href="/account" onClick={() => setOpen(false)} className="hover:text-warm-white">Account</Link>
-              <Link href="/contact" onClick={() => setOpen(false)} className="hover:text-warm-white">Contact</Link>
-            </div>
-          </nav>
-        </div>
-      )}
+      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} collections={mainCollections} shopBySpace={shopBySpace} />
     </>
   );
 }
