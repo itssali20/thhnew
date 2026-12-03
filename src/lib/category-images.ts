@@ -7,7 +7,7 @@ export const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   indoor: "/indoor-lighting.webp",
   landscape: "/products/landscape-path-light/1.jpg",
   fans: "/cealingfans.webp",
-  smart: "/scenes/pool.jpg", // RGBW smart pool lighting installation
+  smart: "/pool.png", // RGBW smart pool lighting installation
   power: "/products/landscape-lighting-kit/1.jpg",
   // Kitchen & Bath. Curated stand-ins until the department's own product/
   // lifestyle photography is uploaded through Admin -> Categories, an admin
