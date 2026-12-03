@@ -1,70 +1,97 @@
 import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/ui/Reveal";
-import { getNavCategories } from "@/lib/taxonomy";
 import { resolveCategoryImage } from "@/lib/category-images";
+import type { NavCategory } from "@/lib/taxonomy";
 
-export default async function CategoryGrid() {
-  const navCategories = await getNavCategories();
+type Space = { id: string; name: string; href: string };
 
-  // Product quantity is intentionally not shown/emphasized on the homepage,
-  // just the category name and a plain "Explore Collection" call to action.
-  const categories = navCategories.map((c) => ({
-    name: c.name,
-    href: c.href,
-    image: resolveCategoryImage(c.slug, c.image),
-  }));
+const TILE_LAYOUT = [
+  "sm:col-span-2 lg:col-span-7 lg:row-span-2",
+  "lg:col-span-5",
+  "lg:col-span-5",
+  "lg:col-span-4",
+  "sm:col-span-2 lg:col-span-8",
+];
+const TILE_FALLBACK = "lg:col-span-4";
 
+export default function CategoryGrid({
+  categories,
+  spaces,
+}: {
+  categories: NavCategory[];
+  spaces: Space[];
+}) {
   return (
-    <section className="bg-night py-14 lg:py-20 px-6 lg:px-12">
-      <div className="max-w-[1500px] mx-auto">
+    <section aria-labelledby="collections-heading" className="bg-ivory px-5 py-20 text-ink sm:px-8 lg:px-14 lg:py-32">
+      <div className="mx-auto max-w-360">
         <Reveal>
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-9 lg:mb-11">
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-8 lg:mb-14">
             <div>
-              <p className="text-[12px] tracking-[0.32em] uppercase font-semibold text-gold-soft mb-5">
-                The Core Collections
-              </p>
-              <h2 className="font-serif text-4xl lg:text-[52px] font-light text-warm-white leading-[1.05] tracking-tight">
-                Designed for Every Space
+              <p className="mb-5 text-[12px] font-semibold uppercase tracking-[0.42em] text-gold-ink">The Collections</p>
+              <h2
+                id="collections-heading"
+                className="max-w-190 font-serif text-[clamp(2.25rem,4.6vw,4.25rem)] font-normal leading-[1.04] tracking-[-0.015em] text-balance"
+              >
+                Every façade, every room, every hour after dusk.
               </h2>
             </div>
-            <Link
-              href="/collections"
-              className="link-underline text-[11px] tracking-[0.24em] uppercase font-light text-warm-muted hover:text-warm-white transition-colors w-fit"
-            >
-              View All Collections
-            </Link>
+            {spaces.length > 0 && (
+              <div className="flex max-w-115 flex-col gap-3.5">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.24em] text-ink-muted">Shop by space</span>
+                <ul className="flex flex-wrap gap-2">
+                  {spaces.slice(0, 8).map((s) => (
+                    <li key={s.id}>
+                      <Link
+                        href={s.href}
+                        className="inline-flex min-h-10 items-center rounded-full border border-[#d6cbb6] px-4.5 text-[14px] transition-colors duration-300 hover:border-ink hover:bg-ink hover:text-ivory"
+                      >
+                        {s.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 lg:gap-5">
-          {categories.map((cat, i) => (
-            <Reveal key={cat.name} delay={(i % 5) * 90}>
-              <Link href={cat.href} className="group block">
-                <div className="relative aspect-[4/5] overflow-hidden bg-night-soft">
-                  <Image
-                    src={cat.image}
-                    alt={cat.name}
-                    fill
-                    className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
-                    sizes="(max-width: 1024px) 50vw, 25vw"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-night/85 via-night/10 to-transparent transition-opacity duration-500 group-hover:from-night" />
-                  <span className="absolute bottom-4 left-4 text-[11px] tracking-[0.22em] uppercase font-light text-gold-soft opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-                    Explore Collection →
-                  </span>
-                </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <h3 className="font-serif text-[17px] lg:text-[19px] font-light text-warm-white group-hover:text-gold-soft transition-colors duration-300">
-                    {cat.name}
-                  </h3>
-                  <span className="text-warm-muted text-sm opacity-0 -translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-500">
-                    →
-                  </span>
+        <div className="grid auto-rows-[260px] grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-rows-[300px] lg:grid-cols-12 lg:gap-5">
+          {categories.map((c, i) => {
+            const large = i === 0 || i === 4;
+            return (
+              <Link
+                key={c.id}
+                href={c.href}
+                className={`group relative block overflow-hidden bg-ink text-warm-white ${TILE_LAYOUT[i] ?? TILE_FALLBACK}`}
+              >
+                <Image
+                  src={resolveCategoryImage(c.slug, c.image)}
+                  alt=""
+                  fill
+                  sizes={large ? "(max-width: 1024px) 100vw, 60vw" : "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 40vw"}
+                  className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.045]"
+                />
+                <div aria-hidden className="absolute inset-0 bg-linear-to-t from-[rgba(20,17,13,0.8)] via-[rgba(20,17,13,0.1)] to-transparent" />
+                <div className="absolute inset-x-7 bottom-6 flex items-end justify-between gap-4 lg:inset-x-8 lg:bottom-7">
+                  <div>
+                    <h3 className={`font-serif leading-tight ${large ? "text-[clamp(1.75rem,2.6vw,2.5rem)]" : "text-[26px] lg:text-[28px]"}`}>
+                      {c.name}
+                    </h3>
+                    {large && c.children.length > 0 && (
+                      <p className="mt-2 text-[15px] text-[#e5d8c3]">
+                        {c.children
+                          .slice(0, 4)
+                          .map((child) => child.name)
+                          .join(", ")}
+                      </p>
+                    )}
+                  </div>
+                  <span aria-hidden className="text-[22px] transition-transform duration-500 group-hover:translate-x-1.5">→</span>
                 </div>
               </Link>
-            </Reveal>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

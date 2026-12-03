@@ -219,6 +219,23 @@ h1, h2, h3, h4 {
   }
 }
 
+@keyframes hotspot-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(203, 170, 114, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 18px rgba(203, 170, 114, 0);
+  }
+}
+
+.animate-hotspot {
+  animation: hotspot-pulse 2.4s ease-out infinite;
+}
+
+.animate-hero-zoom {
+  animation: kenburns 18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-kenburns {
   animation: kenburns 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -459,6 +476,8 @@ h1, h2, h3, h4 {
   .reveal,
   .animate-rise,
   .animate-kenburns,
+  .animate-hero-zoom,
+  .animate-hotspot,
   .animate-fade-in,
   .animate-glow,
   .animate-rule,

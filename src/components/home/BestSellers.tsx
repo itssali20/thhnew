@@ -2,133 +2,83 @@ import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/ui/Reveal";
 import { formatPrice } from "@/lib/utils";
-import { CATEGORY_LABELS } from "@/data/products";
-import { getProductMetaMap } from "@/lib/product-meta";
-import { getVisibleProducts } from "@/lib/db-product";
-import { getViewerTier } from "@/lib/loyalty";
+import type { HomeProduct } from "@/lib/home-products";
 
-export default async function BestSellers() {
-  const viewerTier = await getViewerTier();
-  const [metaMap, visibleProducts] = await Promise.all([
-    getProductMetaMap(),
-    getVisibleProducts(viewerTier),
-  ]);
-
-  // Admin-owned data wins over the static catalog, same merge rule as
-  // ProductCard on /collections, so replacing a photo, retitling or
-  // repricing a product in the admin panel shows up here too. Reading the
-  // static `bestSellers` selector directly (as this used to) meant the
-  // homepage could never see any admin edit.
-  //
-  // Two ways onto this grid: the "Show on Homepage" checkbox puts a specific
-  // product here regardless of its badges, and the Best Seller badge still
-  // does so on its own. Admin-created products lead, newest first, so a
-  // product added today isn't buried behind the static catalog. Deleted
-  // products (soft-deleted for static-catalog ones, hard-deleted for
-  // admin-created ones) never make it into visibleProducts to begin with.
-  // "Show on Homepage" is an explicit editorial choice, so it outranks the
-  // automatic Best Seller badge. Without this ordering a featured product
-  // would never appear once there are already 8 best sellers, the grid would
-  // fill before reaching it and the checkbox would look broken.
-  const pieces = visibleProducts
-    .filter((p) => {
-      const meta = metaMap[p.id];
-      return (meta?.isFeatured ?? false) || (meta?.bestSeller ?? p.bestSeller);
-    })
-    .sort((a, b) => {
-      const aFeatured = metaMap[a.id]?.isFeatured ? 1 : 0;
-      const bFeatured = metaMap[b.id]?.isFeatured ? 1 : 0;
-      return bFeatured - aFeatured;
-    })
-    .slice(0, 8);
+export default function BestSellers({ products }: { products: HomeProduct[] }) {
+  if (products.length === 0) return null;
 
   return (
-    <section className="bg-night-soft border-y border-hairline py-14 lg:py-20 px-6 lg:px-12">
-      <div className="max-w-[1500px] mx-auto">
+    <section aria-labelledby="best-heading" className="bg-ivory px-5 py-20 text-ink sm:px-8 lg:px-14 lg:py-32">
+      <div className="mx-auto max-w-360">
         <Reveal>
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-9 lg:mb-12">
+          <div className="mb-12 flex flex-wrap items-end justify-between gap-6">
             <div>
-              <p className="text-[12px] tracking-[0.4em] uppercase font-semibold text-gold-soft mb-5">
-                Most Loved
-              </p>
-              <h2 className="font-serif text-4xl lg:text-[52px] font-light text-warm-white leading-[1.05] tracking-tight">
-                Best Sellers
+              <p className="mb-5 text-[12px] font-semibold uppercase tracking-[0.42em] text-gold-ink">Most Loved</p>
+              <h2
+                id="best-heading"
+                className="font-serif text-[clamp(2.25rem,4.6vw,4.25rem)] font-normal leading-[1.04] tracking-[-0.015em]"
+              >
+                Best sellers
               </h2>
             </div>
             <Link
               href="/collections?collection=best-sellers"
-              className="link-underline text-[12px] tracking-[0.28em] uppercase font-normal text-warm-muted hover:text-warm-white transition-colors w-fit"
+              className="border-b border-ink pb-1.5 text-[13px] font-bold uppercase tracking-[0.16em] transition-colors hover:border-gold-ink hover:text-gold-ink"
             >
-              Shop All Best Sellers
+              View all
             </Link>
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-7 sm:gap-x-5 lg:gap-x-7 lg:gap-y-16">
-          {pieces.map((p, i) => {
-            const meta = metaMap[p.id];
-            const image = meta?.image || p.image;
-            const imageAlt = meta?.imageAltText || p.name;
-            const price = meta?.price ?? p.price;
-            const isNew = meta?.isNew ?? p.isNew;
-            // Only claim "Best Seller" when it actually is one. A product
-            // placed here purely by the Show on Homepage checkbox must not
-            // be labelled with a badge it wasn't given.
-            const isBestSeller = meta?.bestSeller ?? p.bestSeller;
-
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-5 lg:gap-y-14">
+          {products.map((p, i) => {
+            const saving = p.comparePrice ? p.comparePrice - p.price : 0;
             return (
-            <Reveal key={p.id} delay={(i % 4) * 90}>
-              <Link href={`/products/${p.id}`} className="group block">
-                <div className="relative aspect-[3/4] overflow-hidden bg-night mb-5">
-                  <Image
-                    src={image}
-                    alt={imageAlt}
-                    fill
-                    className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
-                    sizes="(max-width: 1024px) 50vw, 25vw"
-                  />
-                  {isBestSeller && (
-                    <span className="absolute top-4 left-4 bg-gold-soft/90 px-3 py-1.5 text-[11px] tracking-[0.24em] uppercase font-semibold text-night">
-                      Best Seller
-                    </span>
-                  )}
-                  {isNew && (
-                    <span className="absolute top-4 right-4 bg-night/80 backdrop-blur-sm border border-gold-soft/30 px-3 py-1.5 text-[11px] tracking-[0.24em] uppercase font-medium text-gold-soft">
-                      New
-                    </span>
-                  )}
-                  <div className="absolute bottom-0 left-0 right-0 bg-night/80 backdrop-blur-sm py-3.5 text-center translate-y-full group-hover:translate-y-0 transition-transform duration-500">
-                    <span className="text-[11px] tracking-[0.3em] uppercase font-medium text-warm-white">
-                      View Details
-                    </span>
-                  </div>
-                </div>
-                <p className="text-[11px] tracking-[0.24em] uppercase font-medium text-gold-soft/90 mb-2">
-                  {CATEGORY_LABELS[p.category]}
-                </p>
-                <h3 className="font-serif text-[21px] font-light text-warm-white leading-snug mb-2 group-hover:text-gold-soft transition-colors duration-300">
-                  {p.name}
-                </h3>
-                <p className="text-[11px] tracking-[0.2em] uppercase font-normal text-warm-dim mb-2.5">
-                  {p.material}
-                </p>
-                <p className="text-[15px] font-normal text-gold-soft">{formatPrice(price)}</p>
-              </Link>
-            </Reveal>
+              <li key={p.id}>
+                <Reveal delay={(i % 4) * 90}>
+                  <Link href={`/products/${p.id}`} className="group block">
+                    <div className="relative mb-4 aspect-4/5 overflow-hidden bg-white">
+                      <Image
+                        src={p.image}
+                        alt={p.imageAlt}
+                        fill
+                        sizes="(max-width: 1024px) 50vw, 25vw"
+                        className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-[1.045]"
+                      />
+                      <div className="absolute left-3 top-3 flex flex-wrap gap-1.5 lg:left-4 lg:top-4">
+                        {saving > 0 && (
+                          <span className="bg-ink px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-ivory">
+                            Save {formatPrice(saving)}
+                          </span>
+                        )}
+                        {p.isNew && (
+                          <span className="bg-ivory/95 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-ink">
+                            New
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-ink">
+                      {p.categoryLabel}
+                    </p>
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                      <h3 className="text-[15px] font-semibold leading-snug transition-colors group-hover:text-gold-ink lg:text-[16px]">
+                        {p.name}
+                      </h3>
+                      <p className="whitespace-nowrap text-[15px] font-semibold lg:text-[16px]">
+                        {formatPrice(p.price)}
+                        {p.comparePrice && (
+                          <s className="ml-2 font-normal text-ink-muted">{formatPrice(p.comparePrice)}</s>
+                        )}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-[14px] text-ink-muted">{p.material}</p>
+                  </Link>
+                </Reveal>
+              </li>
             );
           })}
-        </div>
-
-        <Reveal delay={150}>
-          <div className="text-center mt-16">
-            <Link
-              href="/collections"
-              className="inline-flex items-center gap-3 border border-warm-white/25 text-warm-white text-[12px] tracking-[0.28em] uppercase font-normal px-10 py-5 hover:border-gold-soft hover:text-gold-soft transition-colors duration-300"
-            >
-              Explore the Full Catalog →
-            </Link>
-          </div>
-        </Reveal>
+        </ul>
       </div>
     </section>
   );
