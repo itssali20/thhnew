@@ -1,357 +1,245 @@
 "use client";
 
-import { useState, useMemo, Dispatch, SetStateAction } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { formatPrice } from "@/lib/utils";
-import {
-  Category,
-  SpaceSlug,
-  CATEGORY_LABELS,
-  SPACE_LABELS,
-  Product,
-} from "@/data/products";
+import { useEffect, useMemo, useState } from "react";
+import { CATEGORY_LABELS, SPACE_LABELS, type Category, type Product, type SpaceSlug } from "@/data/products";
+import { toTileProduct, type CardMeta, type TileProduct } from "@/lib/product-tile";
+import PageHero from "@/components/layout/PageHero";
+import ProductTile from "@/components/product/ProductTile";
+import PillSelect from "@/components/ui/PillSelect";
 
-type Sort = "newest" | "price-asc" | "price-desc" | "best-sellers";
+type Sort = "relevance" | "new" | "price-asc" | "price-desc";
 
-/* ── Filter options ── */
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "relevance", label: "Best match" },
+  { value: "new", label: "Newest" },
+  { value: "price-asc", label: "Price, low to high" },
+  { value: "price-desc", label: "Price, high to low" },
+];
 
-const CATEGORY_OPTIONS = (Object.keys(CATEGORY_LABELS) as Category[]).map((c) => ({
-  value: c,
-  label: CATEGORY_LABELS[c],
-}));
+const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
+const SPACES = Object.keys(SPACE_LABELS) as SpaceSlug[];
+const POPULAR = ["Wall sconce", "Landscape", "Pendant", "Table lamp", "Ceiling fan", "RGB"];
 
-const SPACE_OPTIONS = (Object.keys(SPACE_LABELS) as SpaceSlug[]).map((s) => ({
-  value: s,
-  label: SPACE_LABELS[s],
-}));
+type Entry = { product: Product; tile: TileProduct; haystack: string };
 
-/* ── Filter Checkbox ── */
+/** Every word of the query must appear somewhere in the product's searchable text. */
+function matches(entry: Entry, words: string[]): boolean {
+  return words.every((w) => entry.haystack.includes(w));
+}
 
-function FilterCheckbox({
-  label,
-  checked,
-  onToggle,
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden className={className}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+export default function SearchContent({
+  products,
+  metaMap,
+  initialQuery,
 }: {
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
+  products: Product[];
+  metaMap: Record<string, CardMeta>;
+  initialQuery: string;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="flex items-center gap-2.5 cursor-pointer group w-full text-left"
-    >
-      <span
-        className={`w-3.5 h-3.5 border flex-shrink-0 flex items-center justify-center transition-colors duration-200 ${
-          checked ? "bg-gold-soft border-gold-soft" : "border-hairline group-hover:border-warm-muted"
-        }`}
-      >
-        {checked && (
-          <svg
-            width="8"
-            height="6"
-            viewBox="0 0 8 6"
-            fill="none"
-            stroke="white"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M1 3l2 2 4-4" />
-          </svg>
-        )}
-      </span>
-      <span
-        className={`text-[12px] font-light leading-none transition-colors duration-200 ${
-          checked ? "text-warm-white" : "text-warm-muted group-hover:text-warm-white"
-        }`}
-      >
-        {label}
-      </span>
-    </button>
-  );
-}
+  const [query, setQuery] = useState(initialQuery);
+  const [category, setCategory] = useState<string>("all");
+  const [space, setSpace] = useState<string>("all");
+  const [sort, setSort] = useState<Sort>("relevance");
 
-/* ── Product Card ── */
+  // Keeps the address shareable (/search?q=...) without a server round trip.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (query.trim()) url.searchParams.set("q", query.trim());
+    else url.searchParams.delete("q");
+    window.history.replaceState(null, "", url);
+  }, [query]);
 
-function SearchProductCard({ product }: { product: Product }) {
-  return (
-    <Link href={`/products/${product.id}`} className="group block">
-      <div className="relative aspect-[4/3] overflow-hidden bg-night-card mb-4">
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-        />
-        {product.bestSeller && (
-          <div className="absolute top-3 right-3 px-2.5 py-1 text-[11px] tracking-[0.22em] uppercase font-medium backdrop-blur-sm bg-gold-soft/90 text-night">
-            Best Seller
-          </div>
-        )}
-        {!product.bestSeller && product.isNew && (
-          <div className="absolute top-3 right-3 px-2.5 py-1 text-[11px] tracking-[0.22em] uppercase font-light backdrop-blur-sm bg-night/80 border border-gold-soft/30 text-gold-soft">
-            New
-          </div>
-        )}
-      </div>
-      <h3 className="font-serif text-[18px] font-light text-warm-white leading-snug mb-1.5 group-hover:text-gold-soft transition-colors duration-300">
-        {product.name}
-      </h3>
-      <p className="text-[11px] tracking-[0.22em] uppercase font-light text-warm-muted mb-2">
-        {product.subcategoryLabel}
-      </p>
-      <p className="text-[13px] font-light text-gold-soft">{formatPrice(product.price)}</p>
-    </Link>
-  );
-}
-
-/* ── Toggle helper ── */
-
-function toggle(setter: Dispatch<SetStateAction<string[]>>, value: string) {
-  setter((prev) =>
-    prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
-  );
-}
-
-/* ── Main ── */
-
-export default function SearchContent({ products }: { products: Product[] }) {
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedSpaces, setSelectedSpaces] = useState<string[]>([]);
-  const [sortBy, setSortBy] = useState<Sort>("newest");
-  const [query, setQuery] = useState("");
-
-  // "Recently Viewed" is really just a best-sellers placeholder today, kept
-  // derived from the same visible-products prop rather than the raw static
-  // catalog, a deleted product must never appear here either.
-  const recentlyViewed = useMemo(
+  const entries = useMemo<Entry[]>(
     () =>
-      products
-        .filter((p) => p.bestSeller)
-        .slice(0, 3)
-        .map((p) => ({ id: p.id, name: p.name, image: p.image })),
-    [products]
+      products.map((p) => ({
+        product: p,
+        tile: toTileProduct(p, metaMap[p.id]),
+        haystack: [p.name, p.subtitle, p.subcategoryLabel, p.material, p.series, CATEGORY_LABELS[p.category], ...p.spaces.map((s) => SPACE_LABELS[s])]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase(),
+      })),
+    [products, metaMap],
   );
 
-  const filtered = useMemo(() => {
-    return products
-      .filter((p) => {
-        if (selectedCategories.length > 0) {
-          const matches = selectedCategories.some((c) =>
-            c === "smart" ? p.smart : p.category === c
-          );
-          if (!matches) return false;
-        }
-        if (
-          selectedSpaces.length > 0 &&
-          !p.spaces.some((s) => selectedSpaces.includes(s))
-        )
-          return false;
-        if (query.trim()) {
-          const q = query.toLowerCase();
-          return (
-            p.name.toLowerCase().includes(q) ||
-            p.subcategoryLabel.toLowerCase().includes(q) ||
-            p.material.toLowerCase().includes(q) ||
-            CATEGORY_LABELS[p.category].toLowerCase().includes(q)
-          );
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === "price-asc") return a.price - b.price;
-        if (sortBy === "price-desc") return b.price - a.price;
-        if (sortBy === "best-sellers")
-          return Number(b.bestSeller ?? false) - Number(a.bestSeller ?? false);
-        return Number(b.isNew ?? false) - Number(a.isNew ?? false);
-      });
-  }, [products, selectedCategories, selectedSpaces, sortBy, query]);
+  const results = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = entries.filter((e) => {
+      const p = e.product;
+      if (category === "smart" ? !p.smart : category !== "all" && p.category !== category) return false;
+      if (space !== "all" && !p.spaces.includes(space as SpaceSlug)) return false;
+      return matches(e, words);
+    });
+    const tiles = list.map((e) => e.tile);
+    if (sort === "new") tiles.sort((a, b) => Number(b.isNew) - Number(a.isNew));
+    if (sort === "price-asc") tiles.sort((a, b) => a.price - b.price);
+    if (sort === "price-desc") tiles.sort((a, b) => b.price - a.price);
+    if (sort === "relevance" && words.length) {
+      const inName = (t: TileProduct) => Number(words.every((w) => t.name.toLowerCase().includes(w)));
+      tiles.sort((a, b) => inName(b) - inName(a));
+    }
+    return tiles;
+  }, [entries, category, space, sort, query]);
 
-  function clearFilters() {
-    setSelectedCategories([]);
-    setSelectedSpaces([]);
+  const bestSellers = useMemo(() => entries.filter((e) => e.tile.isBestSeller).slice(0, 4).map((e) => e.tile), [entries]);
+  const filtersApplied = category !== "all" || space !== "all" || query.trim() !== "";
+
+  function reset() {
     setQuery("");
+    setCategory("all");
+    setSpace("all");
   }
 
   return (
     <>
-      {/* ── Hero ── */}
-      <section className="bg-night pt-20 pb-14 lg:pb-16 px-6 text-center">
-        <p className="text-[11px] tracking-[0.24em] uppercase font-light text-gold-soft mb-5">
-          Discover
-        </p>
-        <h1 className="font-serif text-4xl lg:text-[54px] font-light text-warm-white leading-[1.1] tracking-tight mb-5 max-w-xl mx-auto">
-          Find Your Perfect Outdoor Light
-        </h1>
-        <p className="text-[15px] lg:text-base font-normal text-warm-muted leading-[1.85] max-w-lg mx-auto mb-10">
-          Precision-engineered fixtures that transform patios, gardens and façades.
-          Explore our curated range of luxury outdoor lighting, landscape systems and fans.
-        </p>
-
-        {/* Search input */}
-        <div className="relative max-w-[320px] mx-auto">
-          <input
-            type="search"
-            placeholder="Search fixtures, spaces, materials…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full border-b border-hairline bg-transparent py-2.5 pr-6 text-[12px] font-light text-warm-white placeholder:text-warm-muted/50 focus:outline-none focus:border-gold-soft transition-colors text-center"
-          />
-          <svg
-            className="absolute right-0 top-1/2 -translate-y-1/2 text-warm-muted pointer-events-none"
-            width="13"
-            height="13"
-            viewBox="0 0 13 13"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.25"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="5.5" cy="5.5" r="4" />
-            <path d="M9 9l2.5 2.5" />
-          </svg>
-        </div>
-      </section>
-
-      {/* ── Filter Sidebar + Results ── */}
-      <section className="bg-night px-6 lg:px-14 pb-20 lg:pb-28">
-        <div className="max-w-[1440px] mx-auto flex gap-10 lg:gap-14 items-start">
-
-          {/* Sidebar */}
-          <aside className="w-[160px] lg:w-[178px] flex-shrink-0 hidden md:block sticky top-24 pt-1">
-            {/* CATEGORY */}
-            <div className="pb-7 mb-7 border-b border-hairline">
-              <p className="text-[11px] tracking-[0.22em] uppercase font-light text-warm-white mb-4">
-                Collection
-              </p>
-              <div className="space-y-3">
-                {CATEGORY_OPTIONS.map((opt) => (
-                  <FilterCheckbox
-                    key={opt.value}
-                    label={opt.label}
-                    checked={selectedCategories.includes(opt.value)}
-                    onToggle={() => toggle(setSelectedCategories, opt.value)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* SPACE */}
-            <div>
-              <p className="text-[11px] tracking-[0.22em] uppercase font-light text-warm-white mb-4">
-                Space
-              </p>
-              <div className="space-y-3">
-                {SPACE_OPTIONS.map((opt) => (
-                  <FilterCheckbox
-                    key={opt.value}
-                    label={opt.label}
-                    checked={selectedSpaces.includes(opt.value)}
-                    onToggle={() => toggle(setSelectedSpaces, opt.value)}
-                  />
-                ))}
-              </div>
-            </div>
-          </aside>
-
-          {/* Results */}
-          <div className="flex-1 min-w-0">
-            {/* Sort bar */}
-            <div className="flex justify-between items-center pb-5 mb-8 border-b border-hairline">
-              <p className="text-[11px] tracking-[0.24em] uppercase font-light text-warm-muted">
-                Showing {filtered.length} Results
-              </p>
-              <div className="flex items-center gap-2.5">
-                <span className="text-[11px] tracking-[0.22em] uppercase font-light text-warm-muted hidden sm:inline">
-                  Sort By
-                </span>
-                <div className="relative">
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as Sort)}
-                    className="appearance-none bg-transparent text-[11px] tracking-[0.24em] uppercase font-light text-warm-white pr-4 focus:outline-none cursor-pointer"
-                  >
-                    <option value="newest">Newest Arrival</option>
-                    <option value="price-asc">Price: Low to High</option>
-                    <option value="price-desc">Price: High to Low</option>
-                    <option value="best-sellers">Best Sellers</option>
-                  </select>
-                  <svg
-                    className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none text-warm-white"
-                    width="8"
-                    height="5"
-                    viewBox="0 0 8 5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M1 1l3 3 3-3" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            {/* Product grid */}
-            {filtered.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10 lg:gap-y-12">
-                {filtered.map((product) => (
-                  <SearchProductCard key={product.id} product={product} />
-                ))}
-              </div>
-            ) : (
-              <div className="py-28 text-center">
-                <p className="font-serif italic text-xl text-warm-muted mb-6">
-                  No results match your filters.
-                </p>
+      <PageHero
+        size="compact"
+        eyebrow="Search"
+        title={
+          <>
+            Find your <em>light.</em>
+          </>
+        }
+        image="/scenes/entryway.jpg"
+        crumbs={[{ label: "Home", href: "/" }, { label: "Search" }]}
+        actions={
+          <div className="w-full max-w-2xl">
+            <form role="search" onSubmit={(e) => e.preventDefault()} className="relative">
+              <label htmlFor="site-search" className="sr-only">
+                Search products
+              </label>
+              <SearchIcon className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-ink-muted" />
+              <input
+                id="site-search"
+                type="search"
+                autoFocus={!initialQuery}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Sconces, landscape, brushed gold…"
+                className="h-16 w-full rounded-full bg-warm-white pl-15 pr-6 text-[16px] text-ink outline-none ring-2 ring-transparent transition placeholder:text-ink-dim focus:ring-gold-bright [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query && (
                 <button
                   type="button"
-                  onClick={clearFilters}
-                  className="text-[11px] tracking-[0.24em] uppercase font-light text-warm-white underline underline-offset-2 hover:text-warm-muted transition-colors"
+                  onClick={() => setQuery("")}
+                  className="absolute right-3 top-1/2 h-10 -translate-y-1/2 rounded-full px-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted transition-colors hover:bg-ivory-soft hover:text-ink"
                 >
-                  Clear All Filters
+                  Clear
                 </button>
-              </div>
-            )}
+              )}
+            </form>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-warm-white/55">Popular</span>
+              {POPULAR.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => setQuery(term)}
+                  className="rounded-full border border-warm-white/20 px-3.5 py-1.5 text-[12px] text-warm-white/85 transition-colors hover:border-gold-bright hover:text-gold-bright"
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        }
+      />
 
-      {/* ── Best Sellers ── */}
-      <section className="bg-night-soft py-14 lg:py-20 px-6 lg:px-14 border-t border-hairline">
-        <div className="max-w-[1440px] mx-auto">
-          <h2 className="font-serif text-[22px] lg:text-[26px] font-light text-warm-white mb-8 lg:mb-10">
-            Best Sellers
-          </h2>
-          <div className="grid grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
-            {recentlyViewed.map((item) => (
-              <Link
-                key={item.id}
-                href={`/products/${item.id}`}
-                className="group block"
+      <section aria-label="Search results" className="bg-ivory text-ink">
+        <div className="mx-auto max-w-400 px-3 py-16 sm:px-4 lg:py-20">
+          <div className="flex flex-col gap-5 px-2 lg:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div
+                role="group"
+                aria-label="Collection"
+                className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-ivory-soft p-1 ring-1 ring-line-light scrollbar-none"
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-night-card mb-3 grayscale group-hover:grayscale-0 transition-all duration-500">
-                  <Image
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    className="object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-                    sizes="(max-width: 1024px) 33vw, 440px"
-                  />
-                </div>
-                <p className="text-[11px] tracking-[0.22em] uppercase font-light text-warm-white">
-                  {item.name}
-                </p>
-              </Link>
-            ))}
+                {[{ value: "all", label: "All" }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }))].map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={category === c.value}
+                    onClick={() => setCategory(c.value)}
+                    className={`whitespace-nowrap rounded-full px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors duration-300 sm:px-5 sm:text-[11px] sm:tracking-[0.16em] ${
+                      category === c.value ? "bg-ink text-warm-white" : "text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <p aria-live="polite" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
+                {results.length} {results.length === 1 ? "result" : "results"}
+                {query.trim() && <span className="normal-case tracking-normal text-ink"> for “{query.trim()}”</span>}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <PillSelect
+                label="Room"
+                value={space}
+                onChange={setSpace}
+                options={[{ value: "all", label: "All rooms" }, ...SPACES.map((s) => ({ value: s, label: SPACE_LABELS[s] }))]}
+              />
+              {filtersApplied && (
+                <button
+                  type="button"
+                  onClick={reset}
+                  className="h-11 rounded-full px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+                >
+                  Clear all
+                </button>
+              )}
+              <div className="ml-auto">
+                <PillSelect label="Sort by" value={sort} onChange={(v) => setSort(v as Sort)} options={SORTS} />
+              </div>
+            </div>
           </div>
+
+          {results.length > 0 ? (
+            <ul className="mt-8 grid grid-cols-2 gap-3 lg:mt-10 lg:grid-cols-4">
+              {results.map((p, i) => (
+                <li key={p.id} className="animate-fade-in">
+                  <ProductTile product={p} priority={i < 4} showBestSeller />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="mt-8 rounded-3xl bg-white px-6 py-20 text-center ring-1 ring-ink/6">
+              <p className="font-serif text-[26px] font-light italic">Nothing matches that just yet.</p>
+              <p className="mt-2 text-[14px] text-ink-muted">Try a broader word, another room, or start from our best sellers below.</p>
+              <button
+                type="button"
+                onClick={reset}
+                className="mt-8 inline-flex h-12 items-center rounded-full bg-ink px-7 text-[11px] font-semibold uppercase tracking-[0.18em] text-warm-white transition-colors hover:bg-gold-ink"
+              >
+                Clear search
+              </button>
+            </div>
+          )}
+
+          {results.length === 0 && bestSellers.length > 0 && (
+            <div className="mt-20">
+              <h2 className="mb-8 px-2 font-serif text-[clamp(2rem,3.6vw,3.25rem)] font-light leading-[1.04] lg:px-6">
+                Best sellers
+              </h2>
+              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {bestSellers.map((p) => (
+                  <li key={p.id}>
+                    <ProductTile product={p} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
     </>

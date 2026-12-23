@@ -1,116 +1,109 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { formatPrice } from "@/lib/utils";
+import { getProductMetaMap } from "@/lib/product-meta";
+import { getVisibleProducts } from "@/lib/db-product";
+import { getViewerTier } from "@/lib/loyalty";
+import { toTileProduct } from "@/lib/product-tile";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import WishlistItemActions from "@/components/wishlist/WishlistItemActions";
+import ProductTile from "@/components/product/ProductTile";
+import WishlistRemoveButton from "@/components/wishlist/WishlistRemoveButton";
+import Eyebrow from "@/components/ui/Eyebrow";
+import PillLink from "@/components/ui/PillLink";
 
 export const metadata: Metadata = {
   title: "Saved for Later, THH Living",
   description: "Your curated collection of THH Living pieces saved for later.",
 };
 
+function Notice({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
+  return (
+    <div className="grid overflow-hidden rounded-[28px] bg-night text-warm-white lg:grid-cols-2">
+      <div className="flex flex-col p-8 lg:p-14">
+        <h2 className="font-serif text-[clamp(1.9rem,3vw,2.75rem)] font-light leading-[1.08]">{title}</h2>
+        <p className="mt-4 max-w-md text-[15px] font-light leading-[1.75] text-warm-muted">{body}</p>
+        <div className="mt-10 flex flex-wrap gap-3 lg:mt-auto lg:pt-10">{children}</div>
+      </div>
+      <div className="relative min-h-72">
+        <Image src="/showroom.png" alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+      </div>
+    </div>
+  );
+}
+
 export default async function WishlistPage() {
   const session = await auth();
+  const userId = session?.user?.id;
 
-  // Excludes a soft-deleted product, it would otherwise keep showing here
-  // with a link to a product page that now 404s.
-  const items = session?.user?.id
+  const saved = userId
     ? await db.wishlistItem.findMany({
-        where: { userId: session.user.id, product: { deletedAt: null } },
-        include: { product: true },
+        where: { userId, product: { deletedAt: null } },
+        select: { id: true, product: { select: { slug: true } } },
         orderBy: { createdAt: "desc" },
       })
     : [];
 
+  // Tiles come from the same visible catalog and admin meta as every other
+  // listing, so a saved piece shows its live price, photo and stock.
+  const [metaMap, visible] = saved.length
+    ? await Promise.all([getProductMetaMap(), getVisibleProducts(await getViewerTier())])
+    : [{}, []];
+  const bySlug = new Map(visible.map((p) => [p.id, p]));
+  const items = saved.flatMap((s) => {
+    const product = bySlug.get(s.product.slug);
+    return product ? [{ wishlistItemId: s.id, tile: toTileProduct(product, metaMap[product.id]) }] : [];
+  });
+
   return (
     <>
       <Header />
-      <main className="bg-night pt-27.5 lg:pt-30 text-warm-white min-h-screen">
-        <section className="px-6 lg:px-14 pt-14 lg:pt-16 pb-24">
-          <div className="max-w-[1440px] mx-auto">
-            {/* Heading */}
-            <div className="mb-10 lg:mb-12">
-              <p className="text-[11px] tracking-[0.22em] uppercase font-light text-gold-soft mb-5">
-                Your Workspace
-              </p>
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-7">
-                <h1 className="font-serif text-4xl sm:text-5xl lg:text-[58px] font-light leading-[1.08] tracking-tight">
-                  Saved for Later
+      <main className="min-h-screen bg-ivory text-ink">
+        <section className="px-3 pb-20 pt-32 sm:px-4 lg:pb-28 lg:pt-37">
+          <div className="mx-auto max-w-400">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-6 px-2 lg:mb-10 lg:px-6">
+              <div>
+                <Eyebrow tone="light">Wishlist</Eyebrow>
+                <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.5rem)] font-light leading-[1.02] tracking-[-0.02em]">
+                  Saved <em className="text-gold-ink">for later.</em>
                 </h1>
-                <p className="text-[11px] tracking-[0.24em] uppercase font-light text-warm-muted pb-1">
-                  Items ({items.length})
-                </p>
               </div>
-              <div className="h-px bg-hairline" />
+              {items.length > 0 && (
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
+                  {items.length} {items.length === 1 ? "piece" : "pieces"}
+                </p>
+              )}
             </div>
 
-            {/* Not signed in */}
-            {!session?.user && (
-              <div className="border border-hairline bg-night-soft p-10 text-center">
-                <p className="font-serif italic text-xl text-warm-muted mb-7">
-                  Sign in to view your saved pieces.
-                </p>
-                <Link
-                  href="/login?callbackUrl=/wishlist"
-                  className="inline-block bg-warm-white text-night text-[11px] tracking-[0.24em] uppercase font-medium px-10 py-4 hover:bg-gold-soft transition-colors"
-                >
-                  Sign In
-                </Link>
-              </div>
-            )}
-
-            {/* Empty */}
-            {session?.user && items.length === 0 && (
-              <div className="border border-hairline bg-night-soft p-10 text-center">
-                <p className="font-serif italic text-xl text-warm-muted mb-7">
-                  Your wishlist is empty.
-                </p>
-                <Link
-                  href="/collections"
-                  className="inline-block border border-warm-white/30 text-warm-white text-[11px] tracking-[0.24em] uppercase font-light px-8 py-4 hover:bg-warm-white hover:text-night transition-all"
-                >
-                  Explore Collection
-                </Link>
-              </div>
-            )}
-
-            {/* Grid */}
-            {items.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
-                {items.map((item) => (
-                  <article key={item.id}>
-                    <Link
-                      href={`/products/${item.product.slug}`}
-                      className="group block relative w-full aspect-[3/4] bg-night-card overflow-hidden mb-5"
-                    >
-                      <Image
-                        src={item.product.image}
-                        alt={item.product.name}
-                        fill
-                        className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                      />
-                    </Link>
-                    <h3 className="font-serif text-[20px] lg:text-[22px] font-light text-warm-white leading-snug mb-1.5">
-                      {item.product.name}
-                    </h3>
-                    <p className="text-[11px] tracking-[0.22em] uppercase font-light text-warm-muted mb-3">
-                      {item.product.material}
-                    </p>
-                    <p className="text-[14px] font-light text-gold-soft mb-5">
-                      {formatPrice(Number(item.product.price))}
-                    </p>
-                    <WishlistItemActions
-                      wishlistItemId={item.id}
-                      slug={item.product.slug}
+            {!userId ? (
+              <Notice
+                title="Sign in to see your saved pieces."
+                body="Your wishlist follows your account, so anything you save is here on every device, ready when you are."
+              >
+                <PillLink href="/login?callbackUrl=/wishlist">Sign in</PillLink>
+                <PillLink href="/register" variant="outline-light">
+                  Create an account
+                </PillLink>
+              </Notice>
+            ) : items.length === 0 ? (
+              <Notice
+                title="Nothing saved yet."
+                body="Tap Save on any product to keep it here while you plan. Your list is a handy brief to share with our specialists, too."
+              >
+                <PillLink href="/collections">Explore the collection</PillLink>
+              </Notice>
+            ) : (
+              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {items.map(({ wishlistItemId, tile }) => (
+                  <li key={wishlistItemId}>
+                    <ProductTile
+                      product={tile}
+                      action={<WishlistRemoveButton wishlistItemId={wishlistItemId} name={tile.name} />}
                     />
-                  </article>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         </section>

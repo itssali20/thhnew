@@ -2,201 +2,224 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { auth } from "@/auth";
-import { getCartLines, getGuestCartLines, cartTotals } from "@/lib/cart";
+import { getCartLines, getGuestCartLines, cartTotals, type CartLine } from "@/lib/cart";
 import { readGuestCart } from "@/lib/guest-cart";
 import { formatPrice } from "@/lib/utils";
+import { shippingLabel } from "@/lib/pricing";
+import { getActiveShippingMessage } from "@/lib/shipping-message";
+import { getActiveGifts } from "@/lib/gift-with-purchase";
+import { getHomeProducts } from "@/lib/home-products";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import CartItemControls from "@/components/cart/CartItemControls";
-import { shippingLabel } from "@/lib/pricing";
 import GiftWithPurchaseBanner from "@/components/cart/GiftWithPurchaseBanner";
-import { getActiveShippingMessage } from "@/lib/shipping-message";
-import { getActiveGifts } from "@/lib/gift-with-purchase";
+import ProductTile from "@/components/product/ProductTile";
+import ArrowIcon from "@/components/ui/ArrowIcon";
+import Eyebrow from "@/components/ui/Eyebrow";
+import PillLink from "@/components/ui/PillLink";
 
 export const metadata: Metadata = {
-  title: "Your Cart, THH Living",
+  title: "Your Bag, THH Living",
   description: "Review your selection of architectural lighting from THH Living.",
 };
+
+function LockIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+function LineItem({ line }: { line: CartLine }) {
+  const href = `/products/${line.slug}`;
+  return (
+    <li className="flex gap-4 rounded-3xl bg-white p-3 ring-1 ring-ink/6 sm:gap-6">
+      <Link href={href} className="relative size-28 shrink-0 overflow-hidden rounded-2xl bg-ivory-soft sm:size-36">
+        <Image src={line.image} alt={line.name} fill sizes="144px" className="object-cover" />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col py-1 pr-2">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <Link href={href} className="font-serif text-[18px] leading-snug text-ink transition-colors hover:text-gold-ink sm:text-[21px]">
+              {line.name}
+            </Link>
+            <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-dim">
+              {[line.finish, line.material].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <p className="shrink-0 text-right text-[15px] text-ink">
+            {formatPrice(line.lineTotal)}
+            {line.quantity > 1 && (
+              <span className="mt-1 block text-[11px] text-ink-dim">{formatPrice(line.unitPrice)} each</span>
+            )}
+          </p>
+        </div>
+        {line.freeShippingEligible && (
+          <span className="mt-2 w-fit rounded-full bg-ivory-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-ink ring-1 ring-line-light">
+            Ships free
+          </span>
+        )}
+        <div className="mt-auto pt-3">
+          <CartItemControls id={line.id} quantity={line.quantity} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "muted" | "gold" }) {
+  return (
+    <div className="flex justify-between gap-4 text-[14px]">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={tone === "gold" ? "font-medium text-gold-ink" : tone === "muted" ? "text-ink-muted" : "text-ink"}>{value}</dd>
+    </div>
+  );
+}
 
 export default async function CartPage() {
   const session = await auth();
   const userId = session?.user?.id;
 
-  const lines = userId
-    ? await getCartLines(userId)
-    : await getGuestCartLines(await readGuestCart());
-
+  const lines = userId ? await getCartLines(userId) : await getGuestCartLines(await readGuestCart());
   const totals = cartTotals(lines);
-  const shippingMessage = await getActiveShippingMessage();
-  const gifts = await getActiveGifts(lines.map((l) => l.productId));
+  const [shippingMessage, gifts, suggestions] = await Promise.all([
+    getActiveShippingMessage(),
+    getActiveGifts(lines.map((l) => l.productId)),
+    lines.length === 0 ? getHomeProducts(4) : Promise.resolve([]),
+  ]);
 
   return (
     <>
       <Header />
-      <main className="bg-ivory pt-27.5 lg:pt-30 text-ink min-h-screen">
-        <section className="px-6 lg:px-14 pt-16 pb-24">
-          <div className="max-w-300 mx-auto">
-            {/* Heading */}
-            <div className="mb-12">
-              <h1 className="font-serif text-5xl lg:text-[56px] font-normal leading-tight mb-5">
-                Your Selections
-              </h1>
-              <div className="w-20 h-px bg-gold-ink mb-7" />
-              <p className="text-[16px] lg:text-[17px] font-normal text-ink-muted leading-[1.8] max-w-xl">
-                A curated collection of exceptional lighting chosen to elevate
-                your space.
-              </p>
+      <main className="min-h-screen bg-ivory text-ink">
+        <section className="px-3 pb-20 pt-32 sm:px-4 lg:pb-28 lg:pt-37">
+          <div className="mx-auto max-w-400">
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-6 px-2 lg:mb-10 lg:px-6">
+              <div>
+                <Eyebrow tone="light">Your bag</Eyebrow>
+                <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.5rem)] font-light leading-[1.02] tracking-[-0.02em]">
+                  {lines.length > 0 ? (
+                    <>
+                      Ready when <em className="text-gold-ink">you are.</em>
+                    </>
+                  ) : (
+                    <>
+                      Your bag is <em className="text-gold-ink">empty.</em>
+                    </>
+                  )}
+                </h1>
+              </div>
+              {lines.length > 0 && (
+                <div className="flex items-center gap-6">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
+                    {totals.count} {totals.count === 1 ? "piece" : "pieces"}
+                  </p>
+                  <Link
+                    href="/collections"
+                    className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted transition-colors hover:text-ink"
+                  >
+                    Continue shopping <ArrowIcon size={12} />
+                  </Link>
+                </div>
+              )}
             </div>
 
-            {/* Guest sign-in nudge */}
             {!userId && lines.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border border-line-light bg-white rounded-xl px-5 py-4 mb-8 text-[13px] font-normal text-ink-muted">
-                <span>Have an account?</span>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-6 py-4 ring-1 ring-ink/6">
+                <p className="text-[14px] text-ink-muted">
+                  <span className="text-ink">Have an account?</span> Sign in to save your bag, track orders and earn
+                  loyalty points.
+                </p>
                 <Link
                   href="/login?callbackUrl=/cart"
-                  className="text-gold-ink hover:text-ink transition-colors underline underline-offset-2"
+                  className="inline-flex h-10 items-center rounded-full px-5 text-[11px] font-semibold uppercase tracking-[0.16em] ring-1 ring-ink/20 transition-colors hover:bg-ink hover:text-warm-white"
                 >
                   Sign in
                 </Link>
-                <span>to save your bag, view order history, and earn loyalty points.</span>
               </div>
             )}
 
-            {/* Empty */}
-            {lines.length === 0 && (
-              <div className="border border-line-light bg-white rounded-2xl p-14 text-center">
-                <span className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-line-light text-gold-ink mb-6">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
-                </span>
-                <p className="font-serif italic text-2xl text-ink-muted mb-7">
-                  Your bag is empty.
-                </p>
-                <Link
-                  href="/collections"
-                  className="inline-block bg-ink text-ivory text-[11px] tracking-[0.24em] uppercase font-semibold px-10 py-4 rounded-lg hover:bg-gold-ink transition-colors"
-                >
-                  Explore Collections
-                </Link>
-              </div>
-            )}
-
-            {/* Cart with items */}
-            {lines.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-10 xl:gap-14 items-start">
-                {/* Items */}
-                <div>
-                  {lines.map((line, i) => (
-                    <div key={line.id}>
-                      <div className="flex gap-6 sm:gap-8 py-8">
-                        <div className="relative shrink-0 w-35 sm:w-45 aspect-square overflow-hidden bg-ivory-soft rounded-xl">
-                          <Image
-                            src={line.image}
-                            alt={line.name}
-                            fill
-                            className="object-cover"
-                            sizes="180px"
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex justify-between items-start gap-4">
-                            <div>
-                              <Link
-                                href={`/products/${line.slug}`}
-                                className="font-serif text-xl sm:text-[22px] font-normal text-ink leading-tight hover:text-gold-ink transition-colors"
-                              >
-                                {line.name}
-                              </Link>
-                              <p className="text-[11px] tracking-[0.22em] uppercase font-medium text-ink-dim mt-2">
-                                {line.finish ? `${line.finish} · ` : ""}
-                                {line.material}
-                              </p>
-                            </div>
-                            <p className="text-[14px] font-medium text-gold-ink shrink-0">
-                              {formatPrice(line.lineTotal)}
-                            </p>
-                          </div>
-
-                          <CartItemControls id={line.id} quantity={line.quantity} />
-                        </div>
-                      </div>
-                      {i < lines.length - 1 && <div className="h-px bg-line-light" />}
-                    </div>
+            {lines.length > 0 ? (
+              <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+                <ul className="space-y-3 lg:col-span-8">
+                  {lines.map((line) => (
+                    <LineItem key={line.id} line={line} />
                   ))}
-                </div>
+                </ul>
 
-                {/* Order summary */}
-                <aside className="lg:sticky lg:top-28 border border-line-light bg-white rounded-2xl p-6 lg:p-8 shadow-[0_10px_40px_rgba(40,30,15,0.08)]">
-                  <h2 className="text-[11px] tracking-[0.24em] uppercase font-semibold text-ink mb-5">
-                    Order Summary
+                <aside aria-labelledby="summary-title" className="rounded-[28px] bg-white p-7 ring-1 ring-ink/6 lg:sticky lg:top-28 lg:col-span-4 lg:p-9">
+                  <h2 id="summary-title" className="font-serif text-[26px] leading-tight">
+                    Summary
                   </h2>
-                  <div className="h-px bg-line-light mb-5" />
-
-                  <GiftWithPurchaseBanner gifts={gifts} />
-
-                  <div className="h-px bg-line-light mb-5" />
-
-                  <div className="space-y-4 mb-5">
-                    <Row label="Subtotal" value={formatPrice(totals.subtotal)} />
-                    <Row
-                      label="Shipping"
-                      value={shippingLabel(totals.shipping)}
-                      highlight={totals.shipping === 0}
-                    />
-                    <Row label="Estimated Tax" value={formatPrice(totals.tax)} muted />
+                  <div className="mt-6">
+                    <GiftWithPurchaseBanner gifts={gifts} />
                   </div>
-                  <div className="h-px bg-line-light mb-5" />
-                  <div className="flex justify-between items-baseline mb-7">
-                    <span className="text-[14px] font-medium text-ink">Total</span>
-                    <span className="text-[18px] font-medium text-gold-ink">
-                      {formatPrice(totals.total)}
+                  <dl className="space-y-3.5">
+                    <SummaryRow label="Subtotal" value={formatPrice(totals.subtotal)} />
+                    <SummaryRow label="Shipping" value={shippingLabel(totals.shipping)} tone={totals.shipping === 0 ? "gold" : undefined} />
+                    <SummaryRow label="Estimated tax" value={formatPrice(totals.tax)} tone="muted" />
+                  </dl>
+                  <div className="my-6 h-px bg-line-light" />
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-[13px] font-semibold uppercase tracking-[0.16em]">Total</span>
+                    <span className="font-serif text-[34px] leading-none">{formatPrice(totals.total)}</span>
+                  </div>
+                  <PillLink href="/checkout" variant="dark" className="mt-7 w-full justify-between">
+                    Checkout
+                  </PillLink>
+                  <p className="mt-5 text-balance text-center text-[12px] leading-relaxed text-ink-dim">
+                    <span className="mr-1.5 inline-block align-[-2px]">
+                      <LockIcon />
                     </span>
-                  </div>
-                  <Link
-                    href="/checkout"
-                    className="block w-full bg-ink text-ivory text-[11px] tracking-[0.24em] uppercase font-semibold py-4 rounded-lg text-center hover:bg-gold-ink transition-colors duration-300"
-                  >
-                    Proceed to Checkout
-                  </Link>
-                  <p className="mt-4 flex items-center justify-center gap-2 text-[11px] font-normal text-ink-dim">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
                     Secure checkout · {shippingMessage}
                   </p>
                 </aside>
               </div>
+            ) : (
+              <>
+                <div className="grid overflow-hidden rounded-[28px] bg-night text-warm-white lg:grid-cols-2">
+                  <div className="flex flex-col p-8 lg:p-14">
+                    <h2 className="font-serif text-[clamp(1.9rem,3vw,2.75rem)] font-light leading-[1.08]">
+                      Nothing in here yet, but the house is waiting.
+                    </h2>
+                    <p className="mt-4 max-w-md text-[15px] font-light leading-[1.75] text-warm-muted">
+                      Start with the collection, or tell us about your space and a specialist will put together a
+                      lighting plan for you.
+                    </p>
+                    <div className="mt-10 flex flex-wrap gap-3 lg:mt-auto lg:pt-10">
+                      <PillLink href="/collections">Shop the collection</PillLink>
+                      <PillLink href="/design" variant="outline-light">
+                        Plan my lighting
+                      </PillLink>
+                    </div>
+                  </div>
+                  <div className="relative min-h-72">
+                    <Image src="/enhanced-house.png" alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+                  </div>
+                </div>
+
+                {suggestions.length > 0 && (
+                  <div className="mt-20 lg:mt-24">
+                    <h2 className="mb-8 px-2 font-serif text-[clamp(2rem,3.6vw,3.25rem)] font-light leading-[1.04] lg:mb-10 lg:px-6">
+                      Most-loved, <em className="text-gold-ink">right now.</em>
+                    </h2>
+                    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      {suggestions.map((p) => (
+                        <li key={p.id}>
+                          <ProductTile product={p} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </section>
       </main>
       <Footer />
     </>
-  );
-}
-
-function Row({
-  label,
-  value,
-  muted,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  muted?: boolean;
-  highlight?: boolean;
-}) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-[13.5px] font-normal text-ink-muted">{label}</span>
-      <span
-        className={`text-[13.5px] font-medium ${
-          highlight
-            ? "text-gold-ink"
-            : muted
-            ? "text-ink-muted italic"
-            : "text-ink"
-        }`}
-      >
-        {value}
-      </span>
-    </div>
   );
 }

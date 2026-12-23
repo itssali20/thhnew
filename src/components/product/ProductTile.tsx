@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
@@ -30,6 +31,7 @@ export default function ProductTile({
   priority = false,
   showBestSeller = false,
   note,
+  action,
 }: {
   product: TileProduct;
   sizes?: string;
@@ -37,6 +39,8 @@ export default function ProductTile({
   showBestSeller?: boolean;
   /** A short line under the price, e.g. an open-box condition. */
   note?: string;
+  /** A control pinned to the image's top-right corner, e.g. remove from wishlist. */
+  action?: ReactNode;
 }) {
   const saving = product.comparePrice ? product.comparePrice - product.price : 0;
   const href = `/products/${product.id}`;
@@ -65,6 +69,7 @@ export default function ProductTile({
             ))}
           </div>
         )}
+        {action && <div className="absolute right-2.5 top-2.5 z-10">{action}</div>}
         {product.availability !== "IN_STOCK" && (
           <div className="absolute bottom-2.5 left-2.5">
             <AvailabilityBadge status={product.availability} />

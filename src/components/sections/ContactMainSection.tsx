@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
+import Eyebrow from "@/components/ui/Eyebrow";
+import PillLink from "@/components/ui/PillLink";
 import { submitContact, type FormState } from "@/actions/forms";
 import { SOCIAL_LINKS } from "@/constants/navigation";
 
@@ -58,188 +59,150 @@ function CheckIcon() {
 }
 
 const fieldWrap = "flex flex-col gap-2";
-const labelCls = "text-[11px] tracking-[0.2em] uppercase font-light text-warm-muted";
+const labelCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted";
 const inputCls =
-  "w-full border border-hairline bg-night-soft/50 px-4 py-3.5 text-[14px] font-light text-warm-white placeholder:text-warm-dim focus:outline-none focus:border-gold-soft transition-colors duration-200";
+  "w-full rounded-2xl bg-ivory-soft px-5 py-4 text-[15px] text-ink ring-1 ring-line-light outline-none transition placeholder:text-ink-dim focus:bg-white focus:ring-2 focus:ring-ink";
+
+function Detail({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-4">
+      <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-full bg-gold-bright/15 text-gold-bright">{icon}</span>
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-warm-white/50">{label}</p>
+        <div className="mt-1">{children}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function ContactMainSection() {
   const [state, formAction, pending] = useActionState<FormState, FormData>(submitContact, undefined);
 
   return (
-    <section className="relative bg-night overflow-hidden">
-      {/* Ambient accent glow, no stock photography, just the brand's own light */}
-      <div className="pointer-events-none absolute -top-24 -right-24 w-[420px] h-[420px] bg-gold-soft/[0.07] blur-[120px]" aria-hidden="true" />
-      <div className="pointer-events-none absolute bottom-0 left-0 w-[320px] h-[320px] bg-gold-soft/[0.05] blur-[100px]" aria-hidden="true" />
+    <section aria-labelledby="contact-form-title" className="bg-ivory px-3 py-20 text-ink sm:px-4 lg:py-28">
+      <div className="mx-auto grid max-w-400 items-start gap-3 lg:grid-cols-12">
+        <div className="rounded-[28px] bg-white p-7 ring-1 ring-ink/6 sm:p-10 lg:col-span-7 lg:p-14">
+          <Eyebrow tone="light">Direct inquiry</Eyebrow>
+          <h2 id="contact-form-title" className="mt-6 font-serif text-[clamp(2rem,3.4vw,3.25rem)] font-light leading-[1.05]">
+            Tell us about <em className="text-gold-ink">your project.</em>
+          </h2>
 
-      <div className="relative py-16 lg:py-24 px-6 lg:px-14">
-        <div className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-12 lg:gap-20 items-start">
-
-          {/* LEFT: Form card */}
-          <div className="bg-night-card border border-hairline px-7 py-10 sm:px-10 sm:py-12">
-            <p className="text-[11px] tracking-[0.28em] uppercase font-semibold text-gold-soft mb-3">
-              Direct Inquiry
-            </p>
-            <h2 className="font-serif text-[28px] lg:text-[32px] font-light text-warm-white leading-tight mb-8">
-              Tell us about your project
-            </h2>
-
-            {state?.ok ? (
-              <div className="py-12 text-center">
-                <div className="w-14 h-14 rounded-full border border-gold-soft/40 text-gold-soft flex items-center justify-center mx-auto mb-6">
-                  <CheckIcon />
-                </div>
-                <h3 className="font-serif text-2xl font-light text-warm-white mb-3">
-                  Inquiry Received
-                </h3>
-                <p className="text-[15px] font-normal text-warm-muted leading-[1.85] max-w-sm mx-auto">
-                  Thank you, a member of our concierge team will reply to your email within
-                  one business day.
+          {state?.ok ? (
+            <div className="mt-10 rounded-3xl bg-ivory-soft px-6 py-14 text-center ring-1 ring-line-light">
+              <div className="mx-auto mb-6 flex size-14 items-center justify-center rounded-full bg-ink text-warm-white">
+                <CheckIcon />
+              </div>
+              <h3 className="font-serif text-[28px] font-light">Inquiry received.</h3>
+              <p className="mx-auto mt-3 max-w-sm text-[15px] leading-[1.8] text-ink-muted">
+                Thank you, a member of our concierge team will reply to your email within one business day.
+              </p>
+            </div>
+          ) : (
+            <form action={formAction} className="mt-10 flex flex-col gap-6">
+              {state?.error && (
+                <p role="alert" className="rounded-2xl bg-rose-50 px-5 py-3.5 text-[14px] text-rose-800 ring-1 ring-rose-200">
+                  {state.error}
                 </p>
-              </div>
-            ) : (
-              <form action={formAction} className="flex flex-col gap-6">
-                {state?.error && (
-                  <p className="text-[13px] font-light text-red-400 border border-red-400/30 bg-red-400/5 px-4 py-3">
-                    {state.error}
-                  </p>
-                )}
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div className={fieldWrap}>
-                    <label htmlFor="contact-name" className={labelCls}>Full Name</label>
-                    <input id="contact-name" type="text" name="name" required placeholder="Jane Doe" className={inputCls} />
-                  </div>
-                  <div className={fieldWrap}>
-                    <label htmlFor="contact-email" className={labelCls}>Email Address</label>
-                    <input id="contact-email" type="email" name="email" required placeholder="jane@email.com" className={inputCls} />
-                  </div>
-                </div>
-
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className={fieldWrap}>
-                  <label htmlFor="contact-nature" className={labelCls}>Nature of Project</label>
-                  <div className="relative">
-                    <select
-                      id="contact-nature"
-                      name="projectNature"
-                      defaultValue=""
-                      className={`${inputCls} appearance-none cursor-pointer pr-11`}
-                    >
-                      <option value="" disabled>
-                        Select an option
-                      </option>
-                      {projectNatures.map((n) => (
-                        <option key={n} value={n}>{n}</option>
-                      ))}
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-warm-muted">
-                      <ChevronDown />
-                    </div>
+                  <label htmlFor="contact-name" className={labelCls}>Full name</label>
+                  <input id="contact-name" type="text" name="name" required autoComplete="name" placeholder="Jane Doe" className={inputCls} />
+                </div>
+                <div className={fieldWrap}>
+                  <label htmlFor="contact-email" className={labelCls}>Email address</label>
+                  <input id="contact-email" type="email" name="email" required autoComplete="email" placeholder="jane@email.com" className={inputCls} />
+                </div>
+              </div>
+
+              <div className={fieldWrap}>
+                <label htmlFor="contact-nature" className={labelCls}>Nature of project</label>
+                <div className="relative">
+                  <select id="contact-nature" name="projectNature" defaultValue="" className={`${inputCls} cursor-pointer appearance-none pr-12`}>
+                    <option value="" disabled>
+                      Select an option
+                    </option>
+                    {projectNatures.map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-ink-muted">
+                    <ChevronDown />
                   </div>
                 </div>
-
-                <div className={fieldWrap}>
-                  <label htmlFor="contact-brief" className={labelCls}>Project Brief</label>
-                  <textarea
-                    id="contact-brief"
-                    name="brief"
-                    required
-                    rows={5}
-                    placeholder="Tell us about your space, timeline, and what you're hoping to achieve…"
-                    className={`${inputCls} resize-none`}
-                  />
-                </div>
-
-                <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-4">
-                  <button
-                    type="submit"
-                    disabled={pending}
-                    className="bg-warm-white text-night text-[11px] tracking-[0.26em] uppercase font-semibold px-10 py-4 hover:bg-gold-soft transition-colors duration-300 disabled:opacity-60"
-                  >
-                    {pending ? "Sending…" : "Send Inquiry"}
-                  </button>
-                  <p className="text-[12px] font-light text-warm-dim">
-                    We typically reply within one business day.
-                  </p>
-                </div>
-              </form>
-            )}
-          </div>
-
-          {/* RIGHT: Direct lines + Trade + Social */}
-          <div className="flex flex-col text-white/90 lg:pt-2">
-            <p className="text-[11px] tracking-[0.28em] uppercase font-semibold text-gold-soft mb-7">
-              Reach Us Directly
-            </p>
-
-            <div className="space-y-6 mb-10">
-              <div className="flex items-start gap-4">
-                <span className="text-gold-soft mt-0.5"><MailIcon /></span>
-                <div>
-                  <p className="text-[11px] tracking-[0.14em] uppercase font-medium text-white/45 mb-1">Email</p>
-                  <a href="mailto:info@thhliving.com" className="font-serif text-[19px] font-light text-white hover:text-gold-soft transition-colors duration-300">
-                    info@thhliving.com
-                  </a>
-                </div>
               </div>
-              <div className="flex items-start gap-4">
-                <span className="text-gold-soft mt-0.5"><PinIcon /></span>
-                <div>
-                  <p className="text-[11px] tracking-[0.14em] uppercase font-medium text-white/45 mb-1">Fulfillment &amp; Customer Care</p>
-                  <p className="font-serif text-[19px] font-light text-white">Miami, Florida</p>
-                </div>
+
+              <div className={fieldWrap}>
+                <label htmlFor="contact-brief" className={labelCls}>Project brief</label>
+                <textarea
+                  id="contact-brief"
+                  name="brief"
+                  required
+                  rows={5}
+                  placeholder="Tell us about your space, timeline, and what you're hoping to achieve…"
+                  className={`${inputCls} resize-none`}
+                />
               </div>
-              <div className="flex items-start gap-4">
-                <span className="text-gold-soft mt-0.5"><ClockIcon /></span>
-                <div>
-                  <p className="text-[11px] tracking-[0.14em] uppercase font-medium text-white/45 mb-1">Response Time</p>
-                  <p className="text-[14px] font-light text-white/70 leading-relaxed">
-                    Within one business day, Monday, Saturday. For an immediate answer, use the
-                    live chat in the corner of your screen.
-                  </p>
-                </div>
+
+              <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center">
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="h-14 rounded-full bg-ink px-9 text-[12px] font-semibold uppercase tracking-[0.18em] text-warm-white transition-colors duration-300 hover:bg-gold-ink disabled:opacity-60"
+                >
+                  {pending ? "Sending…" : "Send inquiry"}
+                </button>
+                <p className="text-[13px] text-ink-dim">We typically reply within one business day.</p>
               </div>
+            </form>
+          )}
+        </div>
+
+        <div className="grid gap-3 lg:sticky lg:top-28 lg:col-span-5">
+          <div className="rounded-[28px] bg-night p-8 text-warm-white lg:p-10">
+            <Eyebrow>Reach us directly</Eyebrow>
+            <div className="mt-8 space-y-7">
+              <Detail icon={<MailIcon />} label="Email">
+                <a href="mailto:info@thhliving.com" className="font-serif text-[22px] font-light transition-colors hover:text-gold-bright">
+                  info@thhliving.com
+                </a>
+              </Detail>
+              <Detail icon={<PinIcon />} label="Fulfillment & customer care">
+                <p className="font-serif text-[22px] font-light">Miami, Florida</p>
+              </Detail>
+              <Detail icon={<ClockIcon />} label="Response time">
+                <p className="text-[14px] font-light leading-relaxed text-warm-muted">
+                  Within one business day, Monday to Saturday. For an immediate answer, use the live chat in the corner of
+                  your screen.
+                </p>
+              </Detail>
             </div>
-
-            <div className="h-px bg-white/12 mb-10" />
-
-            {/* Trade Support */}
-            <div className="mb-auto pb-10">
-              <p className="text-[11px] tracking-[0.22em] uppercase font-light text-white/45 mb-4">
-                Trade Support
-              </p>
-              <p className="text-[13px] font-light text-white/60 leading-[1.9] mb-5 max-w-[320px]">
-                Access exclusive resources and tiered pricing for architects, designers, and
-                industry professionals.
-              </p>
-              <Link
-                href="/trade"
-                className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase font-light text-white/70 border-b border-white/25 pb-0.5 hover:text-gold-soft hover:border-gold-soft transition-colors duration-300"
-              >
-                Register for Trade
-                <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-
-            {/* Social links */}
             {SOCIAL_LINKS.length > 0 && (
-              <div className="flex items-center gap-6 pt-8 border-t border-white/12">
-                {SOCIAL_LINKS.map((s, i) => (
-                  <span key={s.label} className="flex items-center gap-6">
-                    <a
-                      href={s.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] tracking-[0.22em] uppercase font-light text-white/45 hover:text-gold-soft transition-colors duration-300"
-                    >
-                      {s.label}
-                    </a>
-                    {i < SOCIAL_LINKS.length - 1 && (
-                      <span className="text-white/20 text-[10px]" aria-hidden="true">|</span>
-                    )}
-                  </span>
+              <div className="mt-9 flex flex-wrap gap-2 border-t border-warm-white/10 pt-7">
+                {SOCIAL_LINKS.map((s) => (
+                  <a
+                    key={s.label}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-warm-white/20 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-warm-white/80 transition-colors hover:border-gold-bright hover:text-gold-bright"
+                  >
+                    {s.label}
+                  </a>
                 ))}
               </div>
             )}
+          </div>
+
+          <div className="rounded-[28px] bg-gold-bright p-8 text-ink lg:p-10">
+            <Eyebrow tone="ink">Trade support</Eyebrow>
+            <p className="mt-5 font-serif text-[26px] font-light leading-[1.15]">
+              Tiered pricing and resources for architects, designers and builders.
+            </p>
+            <PillLink href="/trade" variant="dark" className="mt-7">
+              Register for Trade
+            </PillLink>
           </div>
         </div>
       </div>

@@ -7,14 +7,14 @@ export default function GiftWithPurchaseBanner({ gifts }: { gifts: GiftWithPurch
   if (gifts.length === 0) return null;
 
   return (
-    <div className="mb-5 rounded-xl border border-gold-ink/30 bg-gold-ink/5 p-4">
+    <div className="mb-6 rounded-2xl bg-ivory-soft p-4 ring-1 ring-gold-ink/25">
       <p className="text-[11px] tracking-[0.16em] uppercase font-semibold text-gold-ink mb-3">
-        🎁 Free Gift{gifts.length > 1 ? "s" : ""} Included
+        Free gift{gifts.length > 1 ? "s" : ""} included
       </p>
       <div className="space-y-3">
         {gifts.map((g) => (
           <div key={g.giftProductId} className="flex items-center gap-3">
-            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-ivory-soft">
+            <div className="relative size-12 shrink-0 overflow-hidden rounded-xl bg-white">
               <Image src={g.image} alt={g.name} fill className="object-cover" sizes="48px" />
             </div>
             <div className="min-w-0">

@@ -1,6 +1,4 @@
-"use client";
-
-import { useState } from "react";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 const faqs = [
   {
@@ -30,77 +28,35 @@ const faqs = [
   },
 ];
 
-function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg
-      width="12"
-      height="8"
-      viewBox="0 0 12 8"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`shrink-0 text-gold-ink transition-transform duration-300 ${
-        open ? "rotate-180" : ""
-      }`}
-      aria-hidden="true"
-    >
-      <path d="M1 1l5 5 5-5" />
-    </svg>
-  );
-}
-
 export default function ContactFaqSection() {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-
-  function toggle(i: number) {
-    setOpenIndex(openIndex === i ? null : i);
-  }
-
   return (
-    <section className="bg-ivory py-20 lg:py-28 px-6 lg:px-14">
-      <div className="max-w-360 mx-auto">
-        {/* Section header */}
-        <div className="mb-10 max-w-xl">
-          <p className="text-[12px] tracking-[0.3em] uppercase font-semibold text-gold-ink mb-4">
-            Frequently Asked
-          </p>
-          <h2 className="font-serif text-3xl lg:text-[40px] font-light text-ink leading-tight mb-3">
-            Before you reach out
+    <section aria-labelledby="faq-title" className="bg-ivory px-3 pb-20 text-ink sm:px-4 lg:pb-28">
+      <div className="mx-auto grid max-w-400 gap-10 rounded-[28px] bg-white p-7 ring-1 ring-ink/6 sm:p-10 lg:grid-cols-12 lg:p-14">
+        <div className="lg:col-span-4">
+          <Eyebrow tone="light">Frequently asked</Eyebrow>
+          <h2 id="faq-title" className="mt-6 font-serif text-[clamp(2rem,3.4vw,3.25rem)] font-light leading-[1.05]">
+            Before you <em className="text-gold-ink">reach out.</em>
           </h2>
-          <p className="text-[15px] font-normal text-ink-muted leading-relaxed">
-            A few common questions, if yours isn&apos;t here, the form above reaches our
-            team directly.
+          <p className="mt-4 max-w-sm text-[15px] leading-[1.75] text-ink-muted">
+            A few common questions. If yours isn&apos;t here, the form above reaches our team directly.
           </p>
         </div>
-
-        {/* Accordion */}
-        <div>
-          {faqs.map((faq, i) => (
-            <div key={i} className="border-b border-line-light">
-              <button
-                onClick={() => toggle(i)}
-                className="w-full flex items-center justify-between gap-6 py-5 text-left group"
-                aria-expanded={openIndex === i}
-              >
-                <span className="text-[15.5px] font-medium text-ink leading-snug group-hover:text-gold-ink transition-colors duration-200">
-                  {faq.question}
+        <div className="space-y-2.5 lg:col-span-8">
+          {faqs.map((faq) => (
+            <details key={faq.question} className="group rounded-2xl bg-ivory-soft ring-1 ring-line-light open:bg-white open:ring-ink/15">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-6 py-5 text-[16px] font-medium leading-snug [&::-webkit-details-marker]:hidden">
+                {faq.question}
+                <span
+                  aria-hidden
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-ink ring-1 ring-ink/10 transition-transform duration-300 group-open:rotate-45 group-open:bg-ink group-open:text-warm-white"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
                 </span>
-                <ChevronIcon open={openIndex === i} />
-              </button>
-
-              {/* Answer */}
-              <div
-                className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                  openIndex === i ? "max-h-60 pb-6" : "max-h-0"
-                }`}
-              >
-                <p className="text-[15px] font-normal text-ink-muted leading-[1.8] max-w-3xl">
-                  {faq.answer}
-                </p>
-              </div>
-            </div>
+              </summary>
+              <p className="max-w-3xl px-6 pb-6 text-[15px] leading-[1.8] text-ink-muted">{faq.answer}</p>
+            </details>
           ))}
         </div>
       </div>
