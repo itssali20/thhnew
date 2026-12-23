@@ -1,7 +1,7 @@
 "use server";
 
 import { requireEmployee } from "@/lib/rbac/permissions";
-import { storeUpload, storeDocumentUpload } from "@/lib/upload";
+import { storeUpload, storeDocumentUpload, storeModelUpload } from "@/lib/upload";
 
 export type AdminUploadResult =
   | { ok: true; url: string }
@@ -41,4 +41,17 @@ export async function uploadAdminDocument(formData: FormData): Promise<AdminUplo
 
   const prefix = String(formData.get("prefix") ?? "admin").replace(/[^a-z0-9-]/gi, "") || "admin";
   return storeDocumentUpload(file, prefix);
+}
+
+/** Upload a .glb AR model from the admin product form; same flow as uploadAdminDocument. */
+export async function uploadAdminModel(formData: FormData): Promise<AdminUploadResult> {
+  await requireEmployee();
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: "No file selected." };
+  }
+
+  const prefix = String(formData.get("prefix") ?? "admin").replace(/[^a-z0-9-]/gi, "") || "admin";
+  return storeModelUpload(file, prefix);
 }

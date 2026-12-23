@@ -9,6 +9,9 @@ import {
   ACCEPTED_DOCUMENT_EXTENSIONS,
   ACCEPTED_IMAGE_TYPES,
   ACCEPTED_IMAGE_EXTENSIONS,
+  ACCEPTED_MODEL_TYPES,
+  ACCEPTED_MODEL_EXTENSIONS,
+  MAX_MODEL_SIZE,
   fileExtension,
 } from "@/lib/upload-limits";
 
@@ -46,30 +49,39 @@ export async function POST(request: Request): Promise<NextResponse> {
       request,
       token,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
-        const isImage = clientPayload === "image";
+        const kind = clientPayload === "image" ? "image" : clientPayload === "model" ? "model" : "document";
         const ext = fileExtension(pathname);
 
         // The extension is authoritative: a Windows box with no registered
         // MIME for .pdf sends application/octet-stream for an ordinary PDF,
-        // and the same happens for photos, so octet-stream must be allowed
-        // through here while the extension does the real filtering.
-        const allowedExtensions = isImage
-          ? ACCEPTED_IMAGE_EXTENSIONS
-          : ACCEPTED_DOCUMENT_EXTENSIONS;
-        if (!allowedExtensions.includes(ext)) {
-          throw new Error(
-            isImage
-              ? "Use a JPG, PNG, WEBP, AVIF or HEIC image."
-              : "Use a PDF or Word document."
-          );
-        }
+        // and the same happens for photos and .glb files, so octet-stream
+        // must be allowed through here while the extension does the real
+        // filtering.
+        const rules = {
+          image: {
+            extensions: ACCEPTED_IMAGE_EXTENSIONS,
+            types: ACCEPTED_IMAGE_TYPES,
+            max: MAX_IMAGE_SIZE,
+            message: "Use a JPG, PNG, WEBP, AVIF or HEIC image.",
+          },
+          document: {
+            extensions: ACCEPTED_DOCUMENT_EXTENSIONS,
+            types: ACCEPTED_DOCUMENT_TYPES,
+            max: MAX_DOCUMENT_SIZE,
+            message: "Use a PDF or Word document.",
+          },
+          model: {
+            extensions: ACCEPTED_MODEL_EXTENSIONS,
+            types: ACCEPTED_MODEL_TYPES,
+            max: MAX_MODEL_SIZE,
+            message: "Use a .glb 3D model file.",
+          },
+        }[kind];
+        if (!rules.extensions.includes(ext)) throw new Error(rules.message);
 
         return {
-          allowedContentTypes: [
-            ...(isImage ? ACCEPTED_IMAGE_TYPES : ACCEPTED_DOCUMENT_TYPES),
-            "application/octet-stream",
-          ],
-          maximumSizeInBytes: isImage ? MAX_IMAGE_SIZE : MAX_DOCUMENT_SIZE,
+          allowedContentTypes: [...rules.types, "application/octet-stream"],
+          maximumSizeInBytes: rules.max,
           addRandomSuffix: true,
         };
       },

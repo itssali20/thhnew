@@ -72,3 +72,18 @@ export function isAcceptedImageName(name: string, type?: string): boolean {
   if (ACCEPTED_IMAGE_EXTENSIONS.includes(fileExtension(name))) return true;
   return !!type && ACCEPTED_IMAGE_TYPES.includes(type);
 }
+
+/**
+ * Augmented-reality models upload straight to Blob like documents. Only binary
+ * glTF (.glb) is accepted: it is a single self-contained file, which is what
+ * both Android's Scene Viewer and iOS Quick Look (via model-viewer) need.
+ */
+export const MAX_MODEL_SIZE = 50 * 1024 * 1024; // 50 MB
+export const MAX_MODEL_SIZE_LABEL = "50 MB";
+export const ACCEPTED_MODEL_TYPES = ["model/gltf-binary"];
+export const ACCEPTED_MODEL_EXTENSIONS = [".glb"];
+
+export function isAcceptedModelName(name: string, type?: string): boolean {
+  if (ACCEPTED_MODEL_EXTENSIONS.includes(fileExtension(name))) return true;
+  return !!type && ACCEPTED_MODEL_TYPES.includes(type);
+}

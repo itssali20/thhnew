@@ -1189,6 +1189,8 @@ export async function updateProduct(
       wiringDiagramUrl: docUrl("wiringDiagramUrl"),
       smartSetupUrl: docUrl("smartSetupUrl"),
       videoInstallUrl: docUrl("videoInstallUrl"),
+      arModelUrl: docUrl("arModelUrl"),
+      arPlacement: String(formData.get("arPlacement") ?? "") === "wall" ? "wall" : "floor",
       sku: sku || null,
       isOpenBox,
       openBoxCondition,
@@ -1518,6 +1520,8 @@ export async function createProduct(
       wiringDiagramUrl: docUrl("wiringDiagramUrl"),
       smartSetupUrl: docUrl("smartSetupUrl"),
       videoInstallUrl: docUrl("videoInstallUrl"),
+      arModelUrl: docUrl("arModelUrl"),
+      arPlacement: String(formData.get("arPlacement") ?? "") === "wall" ? "wall" : "floor",
     },
   });
 

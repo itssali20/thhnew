@@ -128,6 +128,8 @@ export default async function AdminEditProduct({ params }: Props) {
           wiringDiagramUrl: product.wiringDiagramUrl,
           smartSetupUrl: product.smartSetupUrl,
           videoInstallUrl: product.videoInstallUrl,
+          arModelUrl: product.arModelUrl,
+          arPlacement: product.arPlacement,
           isOpenBox: product.isOpenBox,
           openBoxCondition: product.openBoxCondition,
           isLastCall: product.isLastCall,

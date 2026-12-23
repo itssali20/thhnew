@@ -8,6 +8,7 @@ import SpecsCard from "./SpecsCard";
 import { formatPrice } from "@/lib/utils";
 import type { ReactNode } from "react";
 import AddToCartButton from "./AddToCartButton";
+import ViewInArButton from "./ViewInArButton";
 import WishlistButton from "./WishlistButton";
 import AvailabilityBadge from "./AvailabilityBadge";
 import Product3DViewer from "./Product3DViewer";
@@ -73,6 +74,7 @@ export default function ProductConfigurator({
   availability = "IN_STOCK",
   readyToShip = false,
   viewer3D,
+  hasAr = false,
   specialOffer,
   offerBadge,
   metaPrice,
@@ -96,6 +98,8 @@ export default function ProductConfigurator({
   readyToShip?: boolean;
   /** Optional interactive WebGL view, becomes the first tile in the media strip. */
   viewer3D?: { image: string; glow: string };
+  /** True when the product has an AR model, which adds the "View in AR" button. */
+  hasAr?: boolean;
   specialOffer?: SpecialOffer;
   offerBadge?: "Open Box" | "Last Call";
   /**
@@ -436,6 +440,7 @@ export default function ProductConfigurator({
           <div className="mb-7 space-y-3">
             <AddToCartButton slug={product.id} finish={cartFinish} />
             <WishlistButton slug={product.id} />
+            {hasAr && <ViewInArButton slug={product.id} name={product.name} />}
           </div>
         </MemberGate>
 

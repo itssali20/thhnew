@@ -32,6 +32,7 @@ import { get3DConfig } from "@/lib/product-3d";
 import { findVariantCategory } from "@/lib/variant-specs";
 import ProductConfigurator from "@/components/product/ProductConfigurator";
 import AddToCartButton from "@/components/product/AddToCartButton";
+import ViewInArButton from "@/components/product/ViewInArButton";
 import WishlistButton from "@/components/product/WishlistButton";
 import MemberGate from "@/components/loyalty/MemberGate";
 import ProductStorySection from "@/components/sections/ProductStorySection";
@@ -293,6 +294,7 @@ export default async function ProductPage({ params }: Props) {
                 availability={availability}
                 readyToShip={readyToShip}
                 viewer3D={get3DConfig(product.id)}
+                hasAr={!!meta?.arModel}
                 specialOffer={specialOffer}
                 offerBadge={offerBadge}
                 metaPrice={meta?.price}
@@ -381,6 +383,7 @@ export default async function ProductPage({ params }: Props) {
                     <div className="mb-7 space-y-3">
                       <AddToCartButton slug={product.id} />
                       <WishlistButton slug={product.id} />
+                      {meta?.arModel && <ViewInArButton slug={product.id} name={product.name} />}
                     </div>
                   </MemberGate>
 

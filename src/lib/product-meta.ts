@@ -11,6 +11,12 @@ export type ProductDocs = {
   videoInstallUrl: string | null;
 };
 
+/** AR model for the "View in AR" button; null when no .glb has been uploaded. */
+export type ArModel = {
+  url: string;
+  placement: "floor" | "wall";
+};
+
 export type SpecialOffer = {
   isOpenBox: boolean;
   openBoxCondition: OpenBoxCondition | null;
@@ -27,6 +33,7 @@ export type ProductMeta = {
   isPremium: boolean;
   isProfessional: boolean;
   availability: AvailabilityStatus;
+  arModel: ArModel | null;
   /** True only for eligible, physically in-stock products. */
   readyToShip: boolean;
   /** Admin-set ship-by date, null when unset or already past (see shipsByLabel). */
@@ -122,6 +129,8 @@ function toMeta(row: {
   wiringDiagramUrl: string | null;
   smartSetupUrl: string | null;
   videoInstallUrl: string | null;
+  arModelUrl: string | null;
+  arPlacement: string | null;
   isOpenBox: boolean;
   openBoxCondition: OpenBoxCondition | null;
   isLastCall: boolean;
@@ -157,6 +166,9 @@ function toMeta(row: {
     isPremium: row.isPremium,
     isProfessional: row.isProfessional,
     availability: row.availability,
+    arModel: row.arModelUrl
+      ? { url: row.arModelUrl, placement: row.arPlacement === "wall" ? "wall" : "floor" }
+      : null,
     // Only in-stock items with real inventory imply ready-to-ship.
     readyToShip: row.availability === "IN_STOCK" && row.stock > 0,
     shipsByDate: row.shipsByDate,
@@ -216,6 +228,8 @@ const META_SELECT = {
   wiringDiagramUrl: true,
   smartSetupUrl: true,
   videoInstallUrl: true,
+  arModelUrl: true,
+  arPlacement: true,
   isOpenBox: true,
   openBoxCondition: true,
   isLastCall: true,

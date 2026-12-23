@@ -10,6 +10,7 @@ import type { FilterGroupWithValues } from "@/lib/filters";
 import ImageUploadField from "@/components/admin/ImageUploadField";
 import MultiImageUploadField from "@/components/admin/MultiImageUploadField";
 import DocumentUploadField from "@/components/admin/DocumentUploadField";
+import ProductArFields from "@/components/admin/ProductArFields";
 import VariantEditor from "@/components/admin/VariantEditor";
 import { TIER_ORDER, TIER_META } from "@/lib/loyalty-constants";
 
@@ -59,6 +60,8 @@ type ProductData = {
   wiringDiagramUrl: string | null;
   smartSetupUrl: string | null;
   videoInstallUrl: string | null;
+  arModelUrl: string | null;
+  arPlacement: string | null;
   isOpenBox: boolean;
   openBoxCondition: string | null;
   isLastCall: boolean;
@@ -929,6 +932,8 @@ export default function ProductEditForm({
           </div>
         </div>
       </div>
+
+      <ProductArFields defaultUrl={product.arModelUrl} defaultPlacement={product.arPlacement} />
 
       <button
         type="submit"

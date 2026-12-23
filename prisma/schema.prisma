@@ -530,6 +530,11 @@ model Product {
   wiringDiagramUrl String?
   smartSetupUrl    String?
   videoInstallUrl  String?
+  // Augmented-reality model (a single .glb at real-world scale, 1 unit = 1 m)
+  // shown on the product page as "View in AR". arPlacement tells the phone's
+  // AR viewer whether to look for a floor/table or a wall ("floor" | "wall").
+  arModelUrl       String?
+  arPlacement      String?
   // Color variants, admin-editable per product without a code change, each
   // entry may carry its own photo + description override (see Finish type
   // in src/data/products.ts), shown when that color is selected.

@@ -7,8 +7,11 @@ import {
   MAX_DOCUMENT_SIZE_LABEL,
   MAX_IMAGE_SIZE,
   MAX_IMAGE_SIZE_LABEL,
+  MAX_MODEL_SIZE,
+  MAX_MODEL_SIZE_LABEL,
   isAcceptedDocumentName,
   isAcceptedImageName,
+  isAcceptedModelName,
 } from "@/lib/upload-limits";
 
 export type UploadResult =
@@ -92,29 +95,49 @@ export async function storeUpload(
   }
 }
 
-/**
- * Persist an uploaded PDF/Word document (installation guides, manuals,
- * wiring diagrams). Same Vercel Blob storage as storeUpload above, but its
- * own type/size allowlist and blob folder, a manual isn't a product photo.
- */
-export async function storeDocumentUpload(
-  file: File,
-  keyPrefix: string
-): Promise<UploadResult> {
-  if (!file || file.size === 0) return { ok: false, error: "No file provided." };
-  if (file.size > MAX_DOCUMENT_SIZE) {
-    return { ok: false, error: `File exceeds the ${MAX_DOCUMENT_SIZE_LABEL} limit.` };
-  }
-  if (!isAcceptedDocumentName(file.name, file.type)) {
-    return { ok: false, error: "Use a PDF or Word document." };
-  }
+type FileKind = {
+  folder: string;
+  maxSize: number;
+  maxLabel: string;
+  accepts: (name: string, type?: string) => boolean;
+  rejection: string;
+  fallbackExt: string;
+  noun: string;
+};
 
-  const filename = `${keyPrefix}-${safeName(file.name, ".pdf")}`;
+const DOCUMENT_KIND: FileKind = {
+  folder: "documents",
+  maxSize: MAX_DOCUMENT_SIZE,
+  maxLabel: MAX_DOCUMENT_SIZE_LABEL,
+  accepts: isAcceptedDocumentName,
+  rejection: "Use a PDF or Word document.",
+  fallbackExt: ".pdf",
+  noun: "Document",
+};
+
+const MODEL_KIND: FileKind = {
+  folder: "models",
+  maxSize: MAX_MODEL_SIZE,
+  maxLabel: MAX_MODEL_SIZE_LABEL,
+  accepts: isAcceptedModelName,
+  rejection: "Use a .glb 3D model file.",
+  fallbackExt: ".glb",
+  noun: "Model",
+};
+
+async function storeKindUpload(file: File, keyPrefix: string, kind: FileKind): Promise<UploadResult> {
+  if (!file || file.size === 0) return { ok: false, error: "No file provided." };
+  if (file.size > kind.maxSize) {
+    return { ok: false, error: `File exceeds the ${kind.maxLabel} limit.` };
+  }
+  if (!kind.accepts(file.name, file.type)) return { ok: false, error: kind.rejection };
+
+  const filename = `${keyPrefix}-${safeName(file.name, kind.fallbackExt)}`;
   const blobToken = resolveBlobToken();
 
   try {
     if (blobToken) {
-      const blob = await put(`documents/${filename}`, file, {
+      const blob = await put(`${kind.folder}/${filename}`, file, {
         access: "public",
         addRandomSuffix: true,
         token: blobToken,
@@ -125,8 +148,7 @@ export async function storeDocumentUpload(
     if (process.env.VERCEL) {
       return {
         ok: false,
-        error:
-          "Document storage isn't configured yet. Add a BLOB_READ_WRITE_TOKEN to enable uploads, you can still continue without one.",
+        error: `${kind.noun} storage isn't configured yet. Add a BLOB_READ_WRITE_TOKEN to enable uploads, you can still continue without one.`,
       };
     }
 
@@ -136,7 +158,21 @@ export async function storeDocumentUpload(
     await writeFile(path.join(dir, filename), bytes);
     return { ok: true, url: `/uploads/${filename}` };
   } catch (err) {
-    console.error("[upload] document upload failed:", err);
+    console.error(`[upload] ${kind.noun.toLowerCase()} upload failed:`, err);
     return { ok: false, error: "Upload failed. Please try again." };
   }
+}
+
+/**
+ * Persist an uploaded PDF/Word document (installation guides, manuals,
+ * wiring diagrams). Same Vercel Blob storage as storeUpload above, but its
+ * own type/size allowlist and blob folder, a manual isn't a product photo.
+ */
+export function storeDocumentUpload(file: File, keyPrefix: string): Promise<UploadResult> {
+  return storeKindUpload(file, keyPrefix, DOCUMENT_KIND);
+}
+
+/** Persist an uploaded .glb augmented-reality model, in its own blob folder. */
+export function storeModelUpload(file: File, keyPrefix: string): Promise<UploadResult> {
+  return storeKindUpload(file, keyPrefix, MODEL_KIND);
 }

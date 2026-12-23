@@ -2,12 +2,43 @@
 
 import { useRef, useState, useTransition } from "react";
 import { upload } from "@vercel/blob/client";
-import { uploadAdminDocument } from "@/actions/admin-upload";
+import { uploadAdminDocument, uploadAdminModel } from "@/actions/admin-upload";
 import {
   MAX_DOCUMENT_SIZE,
   MAX_DOCUMENT_SIZE_LABEL,
+  MAX_MODEL_SIZE,
+  MAX_MODEL_SIZE_LABEL,
   isAcceptedDocumentName,
+  isAcceptedModelName,
 } from "@/lib/upload-limits";
+
+type Kind = "document" | "model";
+
+const KINDS = {
+  document: {
+    accepts: isAcceptedDocumentName,
+    rejection: "Use a PDF or Word document.",
+    maxSize: MAX_DOCUMENT_SIZE,
+    maxLabel: MAX_DOCUMENT_SIZE_LABEL,
+    hint: `PDF or Word document, up to ${MAX_DOCUMENT_SIZE_LABEL}.`,
+    accept:
+      ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    empty: "No document uploaded.",
+    noun: "document",
+    save: uploadAdminDocument,
+  },
+  model: {
+    accepts: isAcceptedModelName,
+    rejection: "Use a .glb 3D model file.",
+    maxSize: MAX_MODEL_SIZE,
+    maxLabel: MAX_MODEL_SIZE_LABEL,
+    hint: `.glb file at real-world size, up to ${MAX_MODEL_SIZE_LABEL}.`,
+    accept: ".glb,model/gltf-binary",
+    empty: "No model uploaded.",
+    noun: "model",
+    save: uploadAdminModel,
+  },
+} as const;
 
 const labelCls = "block text-[11px] tracking-[0.16em] uppercase font-semibold text-stone-500 mb-2";
 
@@ -35,11 +66,14 @@ type Props = {
   defaultValue?: string | null;
   prefix?: string;
   hint?: string;
+  /** "model" turns the field into a .glb uploader for the product's AR view. */
+  kind?: Kind;
 };
 
 /**
  * Drop-in replacement for the old "paste a document URL" text inputs
- * (Installation PDF, User Manual, Wiring Diagram, Smart App Setup Guide).
+ * (Installation PDF, User Manual, Wiring Diagram, Smart App Setup Guide),
+ * also used for the product's AR model with `kind="model"`.
  * Uploads the chosen file immediately and keeps the resulting URL in a
  * hidden input so the surrounding form (and its server action) stays
  * unchanged, same pattern as <ImageUploadField>.
@@ -50,7 +84,9 @@ export default function DocumentUploadField({
   defaultValue,
   prefix = "admin",
   hint,
+  kind = "document",
 }: Props) {
+  const cfg = KINDS[kind];
   const [url, setUrl] = useState(defaultValue ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -61,12 +97,12 @@ export default function DocumentUploadField({
     setError(null);
 
     // Fail fast in the browser rather than after a long upload.
-    if (!isAcceptedDocumentName(file.name, file.type)) {
-      setError("Use a PDF or Word document.");
+    if (!cfg.accepts(file.name, file.type)) {
+      setError(cfg.rejection);
       return;
     }
-    if (file.size > MAX_DOCUMENT_SIZE) {
-      setError(`File exceeds the ${MAX_DOCUMENT_SIZE_LABEL} limit.`);
+    if (file.size > cfg.maxSize) {
+      setError(`File exceeds the ${cfg.maxLabel} limit.`);
       return;
     }
 
@@ -78,6 +114,7 @@ export default function DocumentUploadField({
         const blob = await upload(`${prefix}-${file.name}`, file, {
           access: "public",
           handleUploadUrl: "/api/admin/blob-upload",
+          clientPayload: kind,
         });
         setUrl(blob.url);
       } catch (err) {
@@ -86,7 +123,7 @@ export default function DocumentUploadField({
         const fd = new FormData();
         fd.set("file", file);
         fd.set("prefix", prefix);
-        const res = await uploadAdminDocument(fd);
+        const res = await cfg.save(fd);
         if (res.ok) {
           setUrl(res.url);
           return;
@@ -110,7 +147,7 @@ export default function DocumentUploadField({
           onClick={() => inputRef.current?.click()}
           disabled={pending}
           className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50 text-stone-400 hover:border-amber-700 hover:text-amber-700 transition-colors disabled:opacity-60"
-          aria-label={url ? "Replace document" : "Upload document"}
+          aria-label={url ? `Replace ${cfg.noun}` : `Upload ${cfg.noun}`}
         >
           <DocIcon />
           {pending && (
@@ -131,7 +168,7 @@ export default function DocumentUploadField({
               {fileNameFromUrl(url)}
             </a>
           ) : (
-            <p className="text-[12px] text-stone-400">No document uploaded.</p>
+            <p className="text-[12px] text-stone-400">{cfg.empty}</p>
           )}
           <div className="flex flex-wrap gap-2 mt-1">
             <button
@@ -153,7 +190,7 @@ export default function DocumentUploadField({
             )}
           </div>
           <p className="text-[11px] text-stone-400 mt-1.5 leading-relaxed">
-            {hint ?? `PDF or Word document, up to ${MAX_DOCUMENT_SIZE_LABEL}.`}
+            {hint ?? cfg.hint}
           </p>
           {error && <p className="text-[12px] text-red-600 mt-1">{error}</p>}
         </div>
@@ -162,7 +199,7 @@ export default function DocumentUploadField({
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept={cfg.accept}
         hidden
         onChange={(e) => {
           onPick(e.target.files?.[0]);

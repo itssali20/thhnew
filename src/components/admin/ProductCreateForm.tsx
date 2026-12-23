@@ -5,6 +5,7 @@ import { createProduct, type AdminState } from "@/actions/admin";
 import ImageUploadField from "@/components/admin/ImageUploadField";
 import MultiImageUploadField from "@/components/admin/MultiImageUploadField";
 import DocumentUploadField from "@/components/admin/DocumentUploadField";
+import ProductArFields from "@/components/admin/ProductArFields";
 import VariantEditor from "@/components/admin/VariantEditor";
 import type { FlatCategoryNode } from "@/lib/taxonomy";
 import { groupByDepartment } from "@/lib/category-groups";
@@ -722,6 +723,8 @@ export default function ProductCreateForm({
           </div>
         </div>
       </div>
+
+      <ProductArFields />
 
       <button
         type="submit"
