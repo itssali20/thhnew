@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Eyebrow from "@/components/ui/Eyebrow";
 import PillLink from "@/components/ui/PillLink";
+import { fieldInput as inputCls, fieldLabel as labelCls, formError } from "@/components/ui/form-styles";
 import { submitContact, type FormState } from "@/actions/forms";
 import { SOCIAL_LINKS } from "@/constants/navigation";
 
@@ -59,9 +60,6 @@ function CheckIcon() {
 }
 
 const fieldWrap = "flex flex-col gap-2";
-const labelCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted";
-const inputCls =
-  "w-full rounded-2xl bg-ivory-soft px-5 py-4 text-[15px] text-ink ring-1 ring-line-light outline-none transition placeholder:text-ink-dim focus:bg-white focus:ring-2 focus:ring-ink";
 
 function Detail({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
@@ -100,7 +98,7 @@ export default function ContactMainSection() {
           ) : (
             <form action={formAction} className="mt-10 flex flex-col gap-6">
               {state?.error && (
-                <p role="alert" className="rounded-2xl bg-rose-50 px-5 py-3.5 text-[14px] text-rose-800 ring-1 ring-rose-200">
+                <p role="alert" className={formError}>
                   {state.error}
                 </p>
               )}

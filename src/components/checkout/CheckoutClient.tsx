@@ -4,13 +4,13 @@ import { useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CartLine } from "@/lib/cart";
-import { computeTotals } from "@/lib/pricing";
+import { computeTotals, shippingLabel } from "@/lib/pricing";
 import { formatPrice } from "@/lib/utils";
 import { applyCoupon } from "@/actions/coupons";
 import CheckoutForm from "@/components/checkout/CheckoutForm";
-import { shippingLabel } from "@/lib/pricing";
 import GiftWithPurchaseBanner from "@/components/cart/GiftWithPurchaseBanner";
 import VipBadge from "@/components/loyalty/VipBadge";
+import { fieldLabel } from "@/components/ui/form-styles";
 import type { VipTier } from "@prisma/client";
 import type { GiftWithPurchase } from "@/lib/gift-with-purchase";
 
@@ -83,85 +83,75 @@ export default function CheckoutClient({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_440px] gap-8 lg:gap-10 xl:gap-16 items-start">
-      {/* Form. order-2 below lg so the summary (order-1) shows above it on
-          mobile/tablet, matching how most checkouts surface the total first
-          on narrower screens, side by side again from lg up. */}
-      <div className="order-2 lg:order-1">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+      <div className="order-2 flex flex-col gap-3 lg:order-1 lg:col-span-7">
         {isGuest && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border border-line-light bg-white px-5 py-4 mb-8 text-[12px] font-light text-ink-muted">
-            <span>Have an account?</span>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white px-6 py-4 ring-1 ring-ink/6">
+            <p className="text-[14px] text-ink-muted">
+              <span className="text-ink">Have an account?</span> Sign in for faster checkout and loyalty points on
+              this order.
+            </p>
             <Link
               href="/login?callbackUrl=/checkout"
-              className="text-gold-ink hover:text-ink transition-colors underline underline-offset-2"
+              className="inline-flex h-10 items-center rounded-full px-5 text-[11px] font-semibold uppercase tracking-[0.16em] ring-1 ring-ink/20 transition-colors hover:bg-ink hover:text-warm-white"
             >
               Sign in
             </Link>
-            <span>for faster checkout and to earn loyalty points on this order.</span>
           </div>
         )}
-        <CheckoutForm
-          defaultEmail={defaultEmail}
-          couponCode={coupon?.code}
-          applyStoreCredit={creditEnabled}
-        />
+        <CheckoutForm defaultEmail={defaultEmail} couponCode={coupon?.code} applyStoreCredit={creditEnabled} />
       </div>
 
-      {/* Summary */}
-      <aside className="order-1 lg:order-2 lg:sticky lg:top-8 border border-line-light bg-white rounded-2xl p-6 lg:p-8 shadow-[0_10px_40px_rgba(40,30,15,0.08)]">
-        <div className="flex items-center justify-between mb-7">
-          <h2 className="text-[13px] font-light text-ink tracking-wide">
-            Order Summary
+      <aside
+        aria-labelledby="checkout-summary-title"
+        className="order-1 rounded-[28px] bg-white p-6 ring-1 ring-ink/6 sm:p-8 lg:sticky lg:top-6 lg:order-2 lg:col-span-5 lg:p-10"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="checkout-summary-title" className="font-serif text-[26px] leading-tight">
+            Summary
           </h2>
           {tier && <VipBadge tier={tier} size="sm" showMetal={false} />}
         </div>
 
-        <div className="space-y-5 mb-6">
+        <ul className="mt-6 space-y-3">
           {lines.map((line) => (
-            <div key={line.id} className="flex items-start gap-4">
-              <div className="relative w-[56px] h-[56px] bg-ivory-soft flex-shrink-0 overflow-hidden">
-                <Image src={line.image} alt={line.name} fill className="object-cover" sizes="56px" />
-                <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-gold-ink text-white text-[10px] font-medium flex items-center justify-center">
-                  {line.quantity}
-                </span>
+            <li key={line.id} className="flex items-center gap-4">
+              <div className="relative size-16 shrink-0 overflow-hidden rounded-2xl bg-ivory-soft ring-1 ring-line-light">
+                <Image src={line.image} alt={line.name} fill className="object-cover" sizes="64px" />
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[11px] tracking-[0.04em] font-light text-ink leading-snug">
-                  {line.name}
+              <div className="min-w-0 flex-1">
+                <p className="font-serif text-[16px] leading-snug text-ink">{line.name}</p>
+                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-dim">
+                  {[line.finish, `Qty ${line.quantity}`].filter(Boolean).join(" · ")}
                 </p>
-                {line.finish && (
-                  <p className="text-[10px] font-light text-ink-dim mt-0.5">{line.finish}</p>
-                )}
               </div>
-              <p className="text-[12px] font-light text-gold-ink flex-shrink-0">
-                {formatPrice(line.lineTotal)}
-              </p>
-            </div>
+              <p className="shrink-0 text-[14px] text-ink">{formatPrice(line.lineTotal)}</p>
+            </li>
           ))}
-        </div>
+        </ul>
 
-        {/* Coupon */}
-        <div className="border-t border-line-light pt-5 mb-2">
-          <label className="text-[11px] tracking-[0.22em] uppercase font-light text-ink-muted block mb-2">
-            Discount Code
+        <div className="mt-7 border-t border-line-light pt-6">
+          <label htmlFor="coupon-code" className={fieldLabel}>
+            Discount code
           </label>
           {coupon ? (
-            <div className="flex items-center justify-between border border-gold-ink/40 bg-gold-ink/5 px-4 py-3">
-              <span className="text-[12px] font-light text-ink tracking-[0.06em]">
+            <div className="mt-2.5 flex items-center justify-between gap-3 rounded-full bg-gold-bright/15 py-2 pl-5 pr-2 ring-1 ring-gold-ink/30">
+              <span className="text-[13px] font-semibold uppercase tracking-[0.12em] text-ink">
                 {coupon.code}
-                <span className="text-gold-ink ml-2">−{coupon.percentOff}%</span>
+                <span className="ml-2 text-gold-ink">−{coupon.percentOff}%</span>
               </span>
               <button
                 type="button"
                 onClick={handleRemove}
-                className="text-[11px] tracking-[0.22em] uppercase font-light text-ink-muted hover:text-ink transition-colors"
+                className="rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted transition-colors hover:bg-white hover:text-ink"
               >
                 Remove
               </button>
             </div>
           ) : (
-            <div className="flex gap-2">
+            <div className="mt-2.5 flex items-center gap-2 rounded-full bg-ivory-soft p-1.5 ring-1 ring-line-light transition focus-within:bg-white focus-within:ring-2 focus-within:ring-ink">
               <input
+                id="coupon-code"
                 type="text"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -172,126 +162,101 @@ export default function CheckoutClient({
                   }
                 }}
                 placeholder="Enter code"
-                className="flex-1 min-w-0 border border-line-light bg-transparent px-4 py-3 text-[12px] tracking-[0.06em] font-light text-ink placeholder:text-ink-dim focus:outline-none focus:border-gold-ink transition-colors uppercase"
+                className="min-w-0 flex-1 bg-transparent pl-4 text-[14px] uppercase tracking-[0.08em] text-ink outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-dim"
               />
               <button
                 type="button"
                 onClick={handleApply}
                 disabled={pending || !code.trim()}
-                className="border border-ink/25 text-ink text-[11px] tracking-[0.22em] uppercase font-medium px-5 hover:bg-ink hover:text-ivory transition-all disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
+                className="h-10 shrink-0 rounded-full bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-warm-white transition-colors hover:bg-gold-ink disabled:bg-ink/25"
               >
                 {pending ? "…" : "Apply"}
               </button>
             </div>
           )}
-          {error && <p className="text-[11px] font-light text-red-600 mt-2">{error}</p>}
+          {error && (
+            <p role="alert" className="mt-2 pl-4 text-[13px] text-rose-700">
+              {error}
+            </p>
+          )}
         </div>
 
-        {/* Store credit */}
         {hasCredit && (
-          <div className="border-t border-line-light pt-5 mb-2">
-            <label className="flex items-start gap-3 cursor-pointer group">
-              <span className="relative flex items-center justify-center mt-0.5">
-                <input
-                  type="checkbox"
-                  checked={useCredit}
-                  onChange={(e) => setUseCredit(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <span className="w-4.5 h-4.5 border border-ink/30 peer-checked:border-gold-ink peer-checked:bg-gold-ink transition-colors flex items-center justify-center">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="w-3 h-3 text-white opacity-0 peer-checked:opacity-100 transition-opacity"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
-                </span>
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-ivory-soft px-5 py-4 ring-1 ring-line-light">
+            <input
+              type="checkbox"
+              checked={useCredit}
+              onChange={(e) => setUseCredit(e.target.checked)}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md ring-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ink ${
+                useCredit ? "bg-gold-ink text-white ring-gold-ink" : "bg-white ring-ink/25"
+              }`}
+            >
+              {useCredit && (
+                <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
+              )}
+            </span>
+            <span className="flex-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-ink">Apply store credit</span>
+                <span className="text-[13px] text-gold-ink">{formatPrice(storeCredit)} available</span>
               </span>
-              <span className="flex-1">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] tracking-[0.22em] uppercase font-light text-ink-muted">
-                    Apply Store Credit
-                  </span>
-                  <span className="text-[13px] font-light text-gold-ink">
-                    {formatPrice(storeCredit)} available
-                  </span>
-                </span>
-                <span className="block text-[11px] font-light text-ink-dim mt-1 leading-relaxed">
-                  {creditEnabled
-                    ? `−${formatPrice(totals.storeCredit)} applied to this order.`
-                    : "Use your loyalty credit toward this purchase."}
-                </span>
+              <span className="mt-1 block text-[12px] leading-relaxed text-ink-dim">
+                {creditEnabled
+                  ? `−${formatPrice(totals.storeCredit)} applied to this order.`
+                  : "Use your loyalty credit toward this purchase."}
               </span>
-            </label>
-          </div>
+            </span>
+          </label>
         )}
 
         {gifts.length > 0 && (
-          <div className="border-t border-line-light mt-5 pt-5">
+          <div className="mt-6">
             <GiftWithPurchaseBanner gifts={gifts} />
           </div>
         )}
 
-        <div className="border-t border-line-light pt-5 space-y-3.5">
+        <dl className="mt-7 space-y-3.5 border-t border-line-light pt-6">
           <SummaryRow label="Subtotal" value={formatPrice(totals.subtotal)} />
           {totals.discount > 0 && (
             <SummaryRow
               label={
-                tradeApplies
-                  ? `Trade Discount (${tradeDiscount}%)`
-                  : `Discount${coupon ? ` (${coupon.code})` : ""}`
+                tradeApplies ? `Trade discount (${tradeDiscount}%)` : `Discount${coupon ? ` (${coupon.code})` : ""}`
               }
               value={`−${formatPrice(totals.discount)}`}
-              accent
+              gold
             />
           )}
-          <SummaryRow
-            label="Shipping"
-            value={shippingLabel(totals.shipping)}
-            accent={totals.shipping === 0}
-          />
-          <SummaryRow label="Estimated Tax" value={formatPrice(totals.tax)} />
+          <SummaryRow label="Shipping" value={shippingLabel(totals.shipping)} gold={totals.shipping === 0} />
+          <SummaryRow label="Estimated tax" value={formatPrice(totals.tax)} />
           {totals.storeCredit > 0 && (
-            <SummaryRow
-              label="Store Credit"
-              value={`−${formatPrice(totals.storeCredit)}`}
-              accent
-            />
+            <SummaryRow label="Store credit" value={`−${formatPrice(totals.storeCredit)}`} gold />
           )}
-          <div className="flex justify-between items-center pt-4 border-t border-line-light">
-            <span className="text-[11px] tracking-[0.14em] uppercase font-light text-ink">
-              {totals.storeCredit > 0 ? "Total Due" : "Total"}
-            </span>
-            <span className="text-[15px] font-light text-gold-ink">
-              USD {formatPrice(totals.amountDue)}
-            </span>
-          </div>
+        </dl>
+        <div className="mt-6 flex items-baseline justify-between gap-4 border-t border-line-light pt-6">
+          <span className="text-[13px] font-semibold uppercase tracking-[0.16em]">
+            {totals.storeCredit > 0 ? "Total due" : "Total"}
+          </span>
+          <span className="font-serif text-[34px] leading-none">
+            <span className="mr-2 font-sans text-[11px] font-semibold tracking-[0.16em] text-ink-dim">USD</span>
+            {formatPrice(totals.amountDue)}
+          </span>
         </div>
       </aside>
     </div>
   );
 }
 
-function SummaryRow({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
+function SummaryRow({ label, value, gold }: { label: string; value: string; gold?: boolean }) {
   return (
-    <div className="flex justify-between items-center">
-      <span className="text-[11px] tracking-[0.24em] uppercase font-light text-ink-muted">{label}</span>
-      <span className={`text-[12px] font-light ${accent ? "text-gold-ink" : "text-ink"}`}>
-        {value}
-      </span>
+    <div className="flex justify-between gap-4 text-[14px]">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className={gold ? "font-medium text-gold-ink" : "text-ink"}>{value}</dd>
     </div>
   );
 }

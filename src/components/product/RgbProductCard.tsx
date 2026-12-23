@@ -1,53 +1,76 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Product, rgbVideo, rgbImage } from "@/data/products";
+import type { TileProduct } from "@/lib/product-tile";
 import { formatPrice } from "@/lib/utils";
+import ArrowIcon from "@/components/ui/ArrowIcon";
 
-export default function RgbProductCard({ product }: { product: Product }) {
-  const video = rgbVideo(product);
-
+/** A full-bleed RGB collection card: the colour engine shown in motion when a clip exists. */
+export default function RgbProductCard({
+  product,
+  video,
+  image,
+  priority = false,
+}: {
+  product: TileProduct;
+  video?: string;
+  image: string;
+  priority?: boolean;
+}) {
+  const media = "object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105";
   return (
-    <Link href={`/products/${product.id}`} className="group block">
-      <div className="relative aspect-square overflow-hidden bg-night-card mb-5">
+    <Link
+      href={`/products/${product.id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-3xl bg-night-card text-warm-white ring-1 ring-warm-white/8 transition-colors duration-500 hover:ring-gold-bright/40"
+    >
+      <div className="relative aspect-square overflow-hidden bg-night">
         {video ? (
           <video
             src={video}
+            poster={image}
             autoPlay
             muted
             loop
             playsInline
             preload="metadata"
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
+            aria-hidden
+            className={`absolute inset-0 size-full ${media}`}
           />
         ) : (
           <Image
-            src={rgbImage(product)}
-            alt={product.name}
+            src={image}
+            alt=""
             fill
-            className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            priority={priority}
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className={media}
           />
         )}
-        <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-night/80 backdrop-blur-sm border border-gold-soft/40 px-3 py-1.5">
-          <span className="h-2 w-2 rounded-full bg-gold-soft animate-pulse" />
-          <span className="text-[10px] tracking-[0.2em] uppercase font-medium text-gold-soft">
-            RGBCW
-          </span>
-        </div>
-        <div className="absolute bottom-0 left-0 right-0 bg-night/80 backdrop-blur-sm py-3.5 text-center translate-y-full group-hover:translate-y-0 transition-transform duration-500">
-          <span className="text-[11px] tracking-[0.24em] uppercase font-medium text-warm-white">
-            View Details
-          </span>
-        </div>
+        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-night/70 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] backdrop-blur-md">
+          <span
+            aria-hidden
+            className="size-2.5 animate-[spin_6s_linear_infinite] rounded-full bg-[conic-gradient(#f87171,#facc15,#4ade80,#60a5fa,#c084fc,#f87171)]"
+          />
+          RGBCW
+        </span>
       </div>
 
-      <h3 className="font-serif text-[21px] font-light text-warm-white mb-2 leading-snug group-hover:text-gold-soft transition-colors duration-300">
-        {product.name}
-      </h3>
-      <p className="text-[11px] tracking-[0.22em] uppercase font-normal text-warm-dim mb-2.5">
-        {product.material}
-      </p>
-      <p className="text-[15px] font-normal text-gold-soft">{formatPrice(product.price)}</p>
+      <div className="flex flex-1 items-end justify-between gap-4 p-5 lg:p-6">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-warm-white/55">{product.categoryLabel}</p>
+          <h3 className="mt-2 font-serif text-[22px] font-light leading-tight transition-colors duration-300 group-hover:text-gold-bright lg:text-[24px]">
+            {product.name}
+          </h3>
+          <p className="mt-3 flex items-baseline gap-2 text-[15px]">
+            <span>{formatPrice(product.price)}</span>
+            {product.comparePrice && product.comparePrice > product.price && (
+              <s className="text-[13px] text-warm-white/45">{formatPrice(product.comparePrice)}</s>
+            )}
+          </p>
+        </div>
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-warm-white/15 transition-all duration-500 group-hover:-rotate-45 group-hover:border-gold-bright group-hover:bg-gold-bright group-hover:text-ink">
+          <ArrowIcon />
+        </span>
+      </div>
     </Link>
   );
 }

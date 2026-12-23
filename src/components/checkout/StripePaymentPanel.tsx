@@ -9,6 +9,8 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import { getStripe } from "@/lib/stripe-client";
+import { PillArrow, pillClass } from "@/components/ui/PillLink";
+import { formError } from "@/components/ui/form-styles";
 
 // Matches the checkout's own ink/gold-ink palette so the card fields don't
 // look like a bolted-on third-party widget (see src/app/globals.css).
@@ -22,17 +24,17 @@ const appearance = {
     colorBackground: "#ffffff",
     fontFamily: "'Segoe UI', Helvetica, Arial, sans-serif",
     fontSizeBase: "15px",
-    borderRadius: "10px",
+    borderRadius: "16px",
     spacingUnit: "4px",
   },
   rules: {
-    ".Input": { borderColor: "#e2d9c8", padding: "13px" },
+    ".Input": { borderColor: "#e2d9c8", padding: "15px 18px", boxShadow: "none" },
     ".Input:focus": { borderColor: "#8A6535", boxShadow: "0 0 0 1px #8A6535" },
     ".Label": {
-      fontSize: "12.5px",
-      letterSpacing: "0.16em",
+      fontSize: "11px",
+      letterSpacing: "0.18em",
       textTransform: "uppercase",
-      fontWeight: "400",
+      fontWeight: "600",
       color: "#6f6555",
     },
     // The "Card" / "Klarna" / etc. method-selector rows.
@@ -159,7 +161,7 @@ function PayForm({
       {hasExpress && (
         <div className="flex items-center gap-3 my-6">
           <span className="h-px flex-1 bg-line-light" />
-          <span className="text-[11px] tracking-[0.18em] uppercase font-light text-ink-dim">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-dim">
             Or pay with card
           </span>
           <span className="h-px flex-1 bg-line-light" />
@@ -174,16 +176,17 @@ function PayForm({
           options={{ fields: { billingDetails: { name: "never", email: "never", address: "never" } } }}
         />
         {error && (
-          <p className="mt-4 text-[13px] font-normal text-red-600 border border-red-200 bg-red-50 rounded-lg px-4 py-3">
+          <p role="alert" className={`mt-4 ${formError}`}>
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={!stripe || submitting}
-          className="w-full mt-6 bg-ink text-ivory text-[11px] tracking-[0.24em] uppercase font-semibold py-5 rounded-lg hover:bg-gold-ink transition-colors duration-300 disabled:opacity-60"
+          className={pillClass("dark", "mt-6 h-16 w-full justify-between disabled:opacity-60")}
         >
-          {submitting ? "Processing…" : "Pay Now"}
+          {submitting ? "Processing…" : "Pay now"}
+          <PillArrow variant="dark" />
         </button>
       </form>
     </div>

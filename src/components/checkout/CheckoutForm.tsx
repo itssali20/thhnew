@@ -1,28 +1,42 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import { placeOrder, type CheckoutState } from "@/actions/orders";
 import { checkShippingAddress } from "@/actions/address-validation";
 import type { StandardizedAddress } from "@/lib/shipping/ups-address-validation";
 import StripePaymentPanel from "@/components/checkout/StripePaymentPanel";
+import { PillArrow, pillClass } from "@/components/ui/PillLink";
+import { fieldInput, fieldLabel, formError } from "@/components/ui/form-styles";
 
-const fieldCls =
-  "w-full border-b border-line-light bg-transparent py-2.5 text-[12px] font-light text-ink placeholder:text-ink-dim focus:outline-none focus:border-gold-ink transition-colors duration-200";
-const labelCls =
-  "text-[11px] tracking-[0.22em] uppercase font-light text-ink-muted block mb-2";
-/** Matches the Order Summary card, so every step in the checkout reads as one system. */
-const sectionCls =
-  "border border-line-light bg-white rounded-2xl p-6 lg:p-8 shadow-[0_10px_40px_rgba(40,30,15,0.08)]";
+const sectionCls = "rounded-[28px] bg-white p-6 ring-1 ring-ink/6 sm:p-8 lg:p-10";
 
-/** Numbered step badge for a section heading, e.g. Amazon-style "1 Shipping address". */
-function StepHeading({ step, children }: { step: number; children: React.ReactNode }) {
+function StepHeading({ step, children, aside }: { step: number; children: ReactNode; aside?: ReactNode }) {
   return (
-    <h2 className="flex items-center gap-3 text-[13px] font-light text-ink tracking-wide">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-ivory text-[11px] font-semibold">
-        {step}
-      </span>
-      {children}
-    </h2>
+    <div className="mb-7 flex items-center justify-between gap-4">
+      <h2 className="flex items-center gap-4 font-serif text-[24px] font-light leading-tight text-ink lg:text-[28px]">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink font-sans text-[12px] font-semibold text-warm-white">
+          {step}
+        </span>
+        {children}
+      </h2>
+      {aside}
+    </div>
+  );
+}
+
+function Field({
+  id,
+  label,
+  className = "",
+  ...input
+}: { id: string; label: string; className?: string } & ComponentProps<"input">) {
+  return (
+    <div className={`flex flex-col gap-2 ${className}`}>
+      <label htmlFor={id} className={fieldLabel}>
+        {label}
+      </label>
+      <input id={id} name={id} className={fieldInput} {...input} />
+    </div>
   );
 }
 
@@ -125,6 +139,7 @@ export default function CheckoutForm({
   const formRef = useRef<HTMLFormElement>(null);
   const skipAddressCheckRef = useRef(false);
   const [suggestion, setSuggestion] = useState<StandardizedAddress | null>(null);
+  const [entered, setEntered] = useState<StandardizedAddress | null>(null);
   const [checkingAddress, startAddressCheck] = useTransition();
   const [billingSame, setBillingSame] = useState(true);
 
@@ -150,6 +165,7 @@ export default function CheckoutForm({
     startAddressCheck(async () => {
       const result = await checkShippingAddress(input);
       if (result.status === "suggested") {
+        setEntered(input);
         setSuggestion(result.suggested);
         return;
       }
@@ -176,209 +192,143 @@ export default function CheckoutForm({
     formRef.current?.requestSubmit();
   }
 
-  // Order created, card details entered right here, no redirect off-site.
   if (state?.clientSecret && state.orderNumber) {
     return (
-      <div className={`${sectionCls} flex flex-col gap-6`}>
-        <div className="flex items-center justify-between">
-          <StepHeading step={4}>Payment Method</StepHeading>
-          <a
-            href="/checkout"
-            className="text-[11px] tracking-[0.18em] uppercase font-light text-ink-dim hover:text-ink transition-colors"
-          >
-            ← Edit Order
-          </a>
-        </div>
-        <div className="border border-line-light rounded-xl overflow-hidden bg-white">
+      <section className={sectionCls}>
+        <StepHeading
+          step={4}
+          aside={
+            <a
+              href="/checkout"
+              className="shrink-0 rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted ring-1 ring-ink/15 transition-colors hover:bg-ink hover:text-warm-white"
+            >
+              Edit order
+            </a>
+          }
+        >
+          Payment
+        </StepHeading>
+        <div className="overflow-hidden rounded-3xl bg-ivory-soft/60 ring-1 ring-line-light">
           <StripePaymentPanel
             clientSecret={state.clientSecret}
             orderNumber={state.orderNumber}
             billing={state.billing}
           />
         </div>
-      </div>
+      </section>
     );
   }
 
   return (
-    <form ref={formRef} action={formAction} onSubmit={handleFormSubmit} className="flex flex-col gap-10">
+    <form ref={formRef} action={formAction} onSubmit={handleFormSubmit} className="flex flex-col gap-3">
       {couponCode && <input type="hidden" name="couponCode" value={couponCode} />}
       {applyStoreCredit && <input type="hidden" name="useStoreCredit" value="1" />}
       {state?.error && (
-        <p className="text-[13px] font-normal text-red-600 border border-red-200 bg-red-50 rounded-lg px-4 py-3">
+        <p role="alert" className={formError}>
           {state.error}
         </p>
       )}
 
-      {/* Contact */}
       <section className={sectionCls}>
-        <div className="mb-6"><StepHeading step={1}>Contact Information</StepHeading></div>
-        <div>
-          <label htmlFor="email" className={labelCls}>Email Address</label>
-          <input id="email" name="email" type="email" defaultValue={defaultEmail} required className={fieldCls} />
+        <StepHeading step={1}>Contact</StepHeading>
+        <Field id="email" label="Email address" type="email" autoComplete="email" defaultValue={defaultEmail} required />
+      </section>
+
+      <section className={sectionCls}>
+        <StepHeading step={2}>Shipping address</StepHeading>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-6">
+          <Field id="fullName" label="Full name" autoComplete="shipping name" required className="sm:col-span-6" />
+          <Field ref={inputRef} id="line1" label="Address" autoComplete="shipping address-line1" required className="sm:col-span-4" />
+          <Field ref={line2Ref} id="line2" label="Apt, suite (optional)" autoComplete="shipping address-line2" className="sm:col-span-2" />
+          <Field ref={cityRef} id="city" label="City" autoComplete="shipping address-level2" required className="sm:col-span-2" />
+          <Field ref={stateRef} id="state" label="State / Province" autoComplete="shipping address-level1" required className="sm:col-span-2" />
+          <Field ref={postalRef} id="postalCode" label="Postal code" autoComplete="shipping postal-code" required className="sm:col-span-2" />
+          <Field ref={countryRef} id="country" label="Country" autoComplete="shipping country-name" defaultValue="United States" required className="sm:col-span-3" />
+          <Field id="phone" label="Phone (optional)" type="tel" autoComplete="tel" className="sm:col-span-3" />
         </div>
       </section>
 
-      {/* Shipping */}
       <section className={sectionCls}>
-        <div className="mb-6"><StepHeading step={2}>Shipping Address</StepHeading></div>
-        <div className="flex flex-col gap-6">
-          <div>
-            <label htmlFor="fullName" className={labelCls}>Full Name</label>
-            <input id="fullName" name="fullName" type="text" required className={fieldCls} />
-          </div>
-          <div>
-            <label htmlFor="line1" className={labelCls}>Address</label>
-            <input
-              ref={inputRef}
-              id="line1"
-              name="line1"
-              type="text"
-              autoComplete="address-line1"
-              required
-              className={fieldCls}
-            />
-          </div>
-          <div>
-            <label htmlFor="line2" className={labelCls}>Apartment, Suite (optional)</label>
-            <input ref={line2Ref} id="line2" name="line2" type="text" className={fieldCls} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div>
-              <label htmlFor="city" className={labelCls}>City</label>
-              <input ref={cityRef} id="city" name="city" type="text" required className={fieldCls} />
-            </div>
-            <div>
-              <label htmlFor="state" className={labelCls}>State / Province</label>
-              <input ref={stateRef} id="state" name="state" type="text" required className={fieldCls} />
-            </div>
-            <div>
-              <label htmlFor="postalCode" className={labelCls}>Postal Code</label>
-              <input ref={postalRef} id="postalCode" name="postalCode" type="text" required className={fieldCls} />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div>
-              <label htmlFor="country" className={labelCls}>Country</label>
-              <input ref={countryRef} id="country" name="country" type="text" defaultValue="United States" required className={fieldCls} />
-            </div>
-            <div>
-              <label htmlFor="phone" className={labelCls}>Phone (optional)</label>
-              <input id="phone" name="phone" type="tel" className={fieldCls} />
-            </div>
-          </div>
-        </div>
-      </section>
+        <StepHeading step={3}>Billing address</StepHeading>
 
-      {/* Billing */}
-      <section className={sectionCls}>
-        <div className="mb-6"><StepHeading step={3}>Billing Address</StepHeading></div>
-
-        <label className="flex items-center gap-3 cursor-pointer select-none mb-6 group">
-          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
-            <input
-              type="checkbox"
-              checked={billingSame}
-              onChange={(e) => setBillingSame(e.target.checked)}
-              className="peer sr-only"
-            />
-            <span className="absolute inset-0 rounded-[5px] border border-line-light bg-white transition-colors duration-150 peer-checked:bg-ink peer-checked:border-ink" />
-            <svg viewBox="0 0 24 24" className="relative w-3 h-3 text-ivory opacity-0 peer-checked:opacity-100 transition-opacity duration-150 pointer-events-none" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
+        <label className="group flex cursor-pointer select-none items-center gap-3 rounded-2xl bg-ivory-soft px-5 py-4 ring-1 ring-line-light">
+          <input
+            type="checkbox"
+            checked={billingSame}
+            onChange={(e) => setBillingSame(e.target.checked)}
+            className="peer sr-only"
+          />
+          <span
+            aria-hidden
+            className={`flex size-5 shrink-0 items-center justify-center rounded-md ring-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ink ${
+              billingSame ? "bg-ink text-warm-white ring-ink" : "bg-white ring-ink/25"
+            }`}
+          >
+            {billingSame && (
+              <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+            )}
           </span>
-          <span className="text-[13px] font-light text-ink-muted group-hover:text-ink transition-colors">
-            Billing address is the same as shipping address
+          <span className="text-[14px] text-ink-muted transition-colors group-hover:text-ink">
+            Same as shipping address
           </span>
         </label>
 
         {billingSame && <input type="hidden" name="billingSameAsShipping" value="1" />}
 
         {!billingSame && (
-          <div className="flex flex-col gap-6">
-            <div>
-              <label htmlFor="billingFullName" className={labelCls}>Full Name</label>
-              <input id="billingFullName" name="billingFullName" type="text" required className={fieldCls} />
-            </div>
-            <div>
-              <label htmlFor="billingLine1" className={labelCls}>Address</label>
-              <input id="billingLine1" name="billingLine1" type="text" required className={fieldCls} />
-            </div>
-            <div>
-              <label htmlFor="billingLine2" className={labelCls}>Apartment, Suite (optional)</label>
-              <input id="billingLine2" name="billingLine2" type="text" className={fieldCls} />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div>
-                <label htmlFor="billingCity" className={labelCls}>City</label>
-                <input id="billingCity" name="billingCity" type="text" required className={fieldCls} />
-              </div>
-              <div>
-                <label htmlFor="billingState" className={labelCls}>State / Province</label>
-                <input id="billingState" name="billingState" type="text" required className={fieldCls} />
-              </div>
-              <div>
-                <label htmlFor="billingPostalCode" className={labelCls}>Postal Code</label>
-                <input id="billingPostalCode" name="billingPostalCode" type="text" required className={fieldCls} />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="billingCountry" className={labelCls}>Country</label>
-              <input id="billingCountry" name="billingCountry" type="text" defaultValue="United States" required className={fieldCls} />
-            </div>
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-6">
+            <Field id="billingFullName" label="Full name" autoComplete="billing name" required className="sm:col-span-6" />
+            <Field id="billingLine1" label="Address" autoComplete="billing address-line1" required className="sm:col-span-4" />
+            <Field id="billingLine2" label="Apt, suite (optional)" autoComplete="billing address-line2" className="sm:col-span-2" />
+            <Field id="billingCity" label="City" autoComplete="billing address-level2" required className="sm:col-span-2" />
+            <Field id="billingState" label="State / Province" autoComplete="billing address-level1" required className="sm:col-span-2" />
+            <Field id="billingPostalCode" label="Postal code" autoComplete="billing postal-code" required className="sm:col-span-2" />
+            <Field id="billingCountry" label="Country" autoComplete="billing country-name" defaultValue="United States" required className="sm:col-span-6" />
           </div>
         )}
       </section>
 
-      {/* Payment */}
       <section className={sectionCls}>
-        <div className="mb-6"><StepHeading step={4}>Payment Method</StepHeading></div>
-
-        {/* Accepted payment methods */}
-        <div className="flex flex-wrap items-center gap-2.5 mb-4">
+        <StepHeading step={4}>Payment</StepHeading>
+        <ul aria-label="Accepted payment methods" className="flex flex-wrap items-center gap-2">
           {[VisaMark, MastercardMark, AmexMark, DiscoverMark, KlarnaMark, AffirmMark, ZipMark].map((Mark, i) => (
-            <span
-              key={i}
-              className="flex items-center justify-center h-9 px-4 rounded-lg border border-line-light bg-white shadow-[0_2px_8px_rgba(40,30,15,0.05)]"
-            >
+            <li key={i} className="flex h-10 items-center justify-center rounded-full bg-white px-4 ring-1 ring-line-light">
               <Mark />
-            </span>
+            </li>
           ))}
-        </div>
-        <div className="flex items-start gap-3 rounded-xl border border-line-light bg-gradient-to-br from-white to-ivory-soft/60 px-5 py-4 text-[12px] font-light text-ink-muted leading-relaxed">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-ink/10 text-gold-ink">
-            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+        </ul>
+        <p className="mt-5 flex items-start gap-4 rounded-2xl bg-ivory-soft px-5 py-4 text-[14px] leading-relaxed text-ink-muted ring-1 ring-line-light">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold-ink/10 text-gold-ink">
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
               <rect x="3" y="11" width="18" height="10" rx="2" />
               <path d="M7 11V7a5 5 0 0110 0v4" />
             </svg>
           </span>
-          <span className="pt-1">
-            <span className="text-ink font-medium">A secure payment panel</span> opens right
-            here on this page. Pay by card, or buy now pay later. Your details never
-            touch our servers.
+          <span className="pt-1.5">
+            <span className="font-medium text-ink">A secure payment panel</span> opens right here on this page. Pay by
+            card, or buy now and pay later. Your card details never touch our servers.
           </span>
-        </div>
+        </p>
       </section>
 
-      {/* USPS-standardized address suggestion, via UPS's Address Validation API */}
       {suggestion && (
-        <div className="border border-gold-ink/40 bg-gold-ink/5 rounded-lg p-5">
-          <p className="text-[13px] font-medium text-ink mb-4">
-            We found a more precise address
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-5">
-            <div>
-              <p className="text-[10px] tracking-[0.18em] uppercase font-light text-ink-dim mb-1.5">You entered</p>
-              <p className="text-[13px] font-light text-ink-muted leading-relaxed">
-                {inputRef.current?.value}
-                {line2Ref.current?.value ? ` ${line2Ref.current.value}` : ""}
+        <div role="status" className="rounded-[28px] bg-gold-bright/15 p-6 ring-1 ring-gold-ink/30 sm:p-8">
+          <p className="font-serif text-[22px] font-light text-ink">We found a more precise address</p>
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-white/70 p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-dim">You entered</p>
+              <p className="mt-2 text-[14px] leading-relaxed text-ink-muted">
+                {entered?.line1}
+                {entered?.line2 ? ` ${entered.line2}` : ""}
                 <br />
-                {cityRef.current?.value}, {stateRef.current?.value} {postalRef.current?.value}
+                {entered?.city}, {entered?.state} {entered?.postalCode}
               </p>
             </div>
-            <div>
-              <p className="text-[10px] tracking-[0.18em] uppercase font-light text-gold-ink mb-1.5">We suggest</p>
-              <p className="text-[13px] font-medium text-ink leading-relaxed">
+            <div className="rounded-2xl bg-white p-5 ring-1 ring-gold-ink/40">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-ink">We suggest</p>
+              <p className="mt-2 text-[14px] font-medium leading-relaxed text-ink">
                 {suggestion.line1}
                 {suggestion.line2 ? ` ${suggestion.line2}` : ""}
                 <br />
@@ -386,20 +336,13 @@ export default function CheckoutForm({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={useSuggestedAddress}
-              className="bg-ink text-ivory text-[11px] tracking-[0.2em] uppercase font-semibold px-6 py-3 rounded-lg hover:bg-gold-ink transition-colors duration-300"
-            >
-              Use Suggested Address
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" onClick={useSuggestedAddress} className={pillClass("dark")}>
+              Use suggested
+              <PillArrow variant="dark" />
             </button>
-            <button
-              type="button"
-              onClick={keepEnteredAddress}
-              className="text-[11px] tracking-[0.2em] uppercase font-light text-ink-muted hover:text-ink transition-colors px-6 py-3"
-            >
-              Keep As Entered
+            <button type="button" onClick={keepEnteredAddress} className={pillClass("outline-dark")}>
+              Keep as entered
             </button>
           </div>
         </div>
@@ -408,9 +351,10 @@ export default function CheckoutForm({
       <button
         type="submit"
         disabled={pending || checkingAddress || !!suggestion}
-        className="w-full bg-ink text-ivory text-[11px] tracking-[0.24em] uppercase font-semibold py-5 rounded-lg hover:bg-gold-ink transition-colors duration-300 disabled:opacity-60"
+        className={pillClass("dark", "mt-2 h-16 w-full justify-between disabled:opacity-60")}
       >
-        {checkingAddress ? "Verifying Address…" : pending ? "Loading Payment…" : "Proceed to Payment"}
+        {checkingAddress ? "Verifying address…" : pending ? "Loading payment…" : "Continue to payment"}
+        <PillArrow variant="dark" />
       </button>
     </form>
   );

@@ -71,6 +71,7 @@ export default function PageHero({
   title,
   intro,
   image,
+  video,
   imageAlt = "",
   crumbs,
   actions,
@@ -81,6 +82,8 @@ export default function PageHero({
   title: ReactNode;
   intro?: ReactNode;
   image?: string;
+  /** Looping muted background clip; `image` becomes its poster. */
+  video?: string;
   imageAlt?: string;
   crumbs?: Crumb[];
   actions?: ReactNode;
@@ -96,7 +99,23 @@ export default function PageHero({
             aside ? "lg:col-span-8" : "lg:col-span-12"
           }`}
         >
-          {image ? (
+          {video ? (
+            <>
+              <video
+                src={video}
+                poster={image}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-hidden
+                className="absolute inset-0 -z-20 size-full object-cover"
+              />
+              <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-night via-night/55 to-night/15" />
+              <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-night/70 to-transparent" />
+            </>
+          ) : image ? (
             <>
               <Image
                 src={image}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { getProductMetaMap } from "@/lib/product-meta";
+import { getProductMetaMap, type ProductMeta } from "@/lib/product-meta";
 import { getVisibleProducts } from "@/lib/db-product";
 import { getViewerTier } from "@/lib/loyalty";
 import { toTileProduct } from "@/lib/product-tile";
@@ -49,7 +49,7 @@ export default async function WishlistPage() {
   // listing, so a saved piece shows its live price, photo and stock.
   const [metaMap, visible] = saved.length
     ? await Promise.all([getProductMetaMap(), getVisibleProducts(await getViewerTier())])
-    : [{}, []];
+    : [{} as Record<string, ProductMeta>, []];
   const bySlug = new Map(visible.map((p) => [p.id, p]));
   const items = saved.flatMap((s) => {
     const product = bySlug.get(s.product.slug);
