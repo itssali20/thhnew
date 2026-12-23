@@ -16,14 +16,14 @@ export default function SpecialOfferNotice({
 
   return (
     <div
-      className={`mb-7 border px-5 py-4 ${
-        isLastCall ? "border-rose-900/30 bg-rose-950/30" : "border-gold-ink/30 bg-gold-ink/5"
+      className={`mb-6 rounded-2xl px-5 py-4 ring-1 ${
+        isLastCall ? "bg-rose-50 ring-rose-900/20" : "bg-ivory-soft ring-gold-ink/25"
       }`}
     >
       <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
         <span
-          className={`text-[11px] tracking-[0.2em] uppercase font-semibold px-2.5 py-1 ${
-            isLastCall ? "bg-rose-900 text-rose-50" : "bg-gold-ink text-ivory"
+          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${
+            isLastCall ? "bg-rose-900 text-rose-50" : "bg-ink text-warm-white"
           }`}
         >
           {isLastCall ? "Last Call" : "Open Box"}

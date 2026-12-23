@@ -4,6 +4,7 @@ import {
   productIdForSlug,
 } from "@/lib/reviews-db";
 import { formatRating } from "@/lib/reviews";
+import Eyebrow from "@/components/ui/Eyebrow";
 import Stars from "./Stars";
 import ReviewList from "./ReviewList";
 import ReviewCTA from "./ReviewCTA";
@@ -32,15 +33,13 @@ export default async function ProductReviews({
   const pct = (n: number) => (summary.count ? Math.round((n / summary.count) * 100) : 0);
 
   return (
-    <section className="px-6 lg:px-14 py-14 lg:py-20 bg-ivory border-t border-line-light" id="reviews">
-      <div className="max-w-[1100px] mx-auto">
+    <section className="scroll-mt-28 bg-ivory px-3 pb-20 sm:px-4 lg:pb-28" id="reviews">
+      <div className="mx-auto max-w-400 rounded-[28px] bg-white p-7 ring-1 ring-ink/6 lg:p-12">
         <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
           <div>
-            <p className="text-[12px] tracking-[0.4em] uppercase font-semibold text-gold-ink mb-3">
-              Reviews
-            </p>
-            <h2 className="font-serif text-3xl lg:text-[44px] font-light text-ink leading-tight">
-              What Customers Say
+            <Eyebrow tone="light">Reviews</Eyebrow>
+            <h2 className="mt-5 font-serif text-[clamp(2rem,3.6vw,3.25rem)] font-light leading-[1.04] text-ink">
+              What customers <em className="text-gold-ink">say.</em>
             </h2>
           </div>
           <ReviewCTA
@@ -51,7 +50,7 @@ export default async function ProductReviews({
         </div>
 
         {summary.count === 0 ? (
-          <div className="bg-white border border-line-light rounded-2xl p-10 text-center">
+          <div className="rounded-2xl bg-ivory-soft p-10 text-center ring-1 ring-line-light">
             <div className="flex justify-center mb-4">
               <Stars rating={0} size={22} />
             </div>

@@ -1,66 +1,43 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Product } from "@/data/products";
-import { formatPrice } from "@/lib/utils";
-
-function RelatedProductCard({ product }: { product: Product }) {
-  return (
-    <Link href={`/products/${product.id}`} className="group text-center block">
-      <div className="relative aspect-square overflow-hidden mb-5 bg-night-card">
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-        />
-      </div>
-      <h3 className="font-serif text-xl font-light text-warm-white mb-1.5 leading-snug group-hover:text-gold-soft transition-colors duration-300">
-        {product.name}
-      </h3>
-      <p className="text-[11px] tracking-[0.24em] uppercase font-light text-warm-dim mb-2.5">
-        {product.series ?? product.material}
-      </p>
-      <p className="text-[14px] font-light text-gold-soft">{formatPrice(product.price)}</p>
-    </Link>
-  );
-}
+import type { TileProduct } from "@/lib/product-tile";
+import ProductTile from "@/components/product/ProductTile";
+import ArrowIcon from "@/components/ui/ArrowIcon";
 
 export default function RelatedProductsSection({
   products,
-  title = "Related Products",
-  showViewAll = true,
+  title,
+  viewAllHref,
 }: {
-  products: Product[];
-  title?: string;
-  showViewAll?: boolean;
+  products: TileProduct[];
+  title: string;
+  viewAllHref?: string;
 }) {
   if (products.length === 0) return null;
+  const id = `related-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
 
   return (
-    <section className="bg-night-soft border-t border-hairline py-20 lg:py-28 px-6 lg:px-14">
-      <div className="max-w-[1440px] mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-12">
-          <h2 className="font-serif text-4xl lg:text-5xl font-light text-warm-white">
+    <section aria-labelledby={id} className="bg-ivory px-3 pb-20 sm:px-4 lg:pb-28">
+      <div className="mx-auto max-w-400">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-6 px-2 lg:mb-10 lg:px-6">
+          <h2 id={id} className="font-serif text-[clamp(2rem,3.6vw,3.25rem)] font-light leading-[1.04] text-ink">
             {title}
           </h2>
-          {showViewAll && (
+          {viewAllHref && (
             <Link
-              href="/collections"
-              className="hidden sm:block text-[11px] tracking-[0.24em] uppercase font-light text-gold-soft border-b border-gold-soft/40 pb-0.5 hover:border-gold-soft transition-colors"
+              href={viewAllHref}
+              className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted transition-colors hover:text-ink"
             >
-              View Full Collection
+              View all <ArrowIcon size={12} />
             </Link>
           )}
         </div>
-
-        {/* 3-column grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-10">
-          {products.map((product) => (
-            <RelatedProductCard key={product.id} product={product} />
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {products.map((p) => (
+            <li key={p.id}>
+              <ProductTile product={p} />
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   );

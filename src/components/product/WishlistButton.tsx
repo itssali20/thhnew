@@ -31,7 +31,7 @@ export default function WishlistButton({
       onClick={handleClick}
       disabled={pending}
       aria-pressed={wishlisted}
-      className="flex items-center justify-center gap-3 w-full border border-ink/25 text-[11px] tracking-[0.38em] uppercase font-medium py-5 transition-colors duration-300 hover:border-gold-ink disabled:opacity-70 text-ink hover:text-gold-ink"
+      className="flex h-12 w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-full text-[11px] font-semibold uppercase tracking-[0.16em] text-ink ring-1 ring-ink/20 transition-colors duration-300 hover:bg-ink hover:text-warm-white hover:ring-ink disabled:opacity-70"
     >
       <svg
         width="15"
@@ -47,7 +47,7 @@ export default function WishlistButton({
       >
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
       </svg>
-      {wishlisted ? "Saved" : "Save to Wishlist"}
+      {wishlisted ? "Saved" : "Save"}
     </button>
   );
 }

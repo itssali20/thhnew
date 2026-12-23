@@ -1,5 +1,6 @@
 import type { Spec } from "@/data/products";
 import type { ProductDocs } from "@/lib/product-meta";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 const DEFAULT_WHATS_INCLUDED = [
   "1 × THH Living Light Fixture",
@@ -33,15 +34,11 @@ function CheckIcon() {
   );
 }
 
-/** Shared heading-left / content-right row, the consistent premium block used site-wide. */
 function Block({ heading, children }: { heading: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_3fr] gap-8 lg:gap-20 py-14 lg:py-16 border-t border-line-light first:border-t-0 first:pt-0">
-      <div className="lg:pt-1.5">
-        <h2 className="font-serif text-2xl lg:text-[30px] font-normal text-ink">{heading}</h2>
-        <div className="h-px bg-gold-ink/50 mt-4 max-w-[120px]" />
-      </div>
-      <div>{children}</div>
+    <div className="mb-3 break-inside-avoid rounded-[28px] bg-white p-7 ring-1 ring-ink/6 lg:p-9">
+      <h3 className="font-serif text-[24px] font-normal leading-tight text-ink lg:text-[26px]">{heading}</h3>
+      <div className="mt-5">{children}</div>
     </div>
   );
 }
@@ -94,69 +91,79 @@ export default function ProductInfoSections({
   const availableDocs = DOC_LABELS.filter((d) => docs?.[d.key]);
 
   return (
-    <section className="bg-ivory py-16 lg:py-24 px-6 lg:px-14">
-      <div className="max-w-[1180px] mx-auto">
-        {hasFeatures && (
-          <Block heading="Key Features">
-            <FeatureList items={keyFeatures!} />
+    <section aria-labelledby="product-details" className="bg-ivory px-3 py-20 sm:px-4 lg:py-28">
+      <div className="mx-auto max-w-400">
+        <div className="mb-10 px-2 lg:mb-14 lg:px-6">
+          <Eyebrow tone="light">The details</Eyebrow>
+          <h2
+            id="product-details"
+            className="mt-6 font-serif text-[clamp(2.2rem,4.4vw,4rem)] font-light leading-[1.02] tracking-[-0.02em] text-ink"
+          >
+            Everything you need <em className="text-gold-ink">to know.</em>
+          </h2>
+        </div>
+        <div className="gap-3 lg:columns-2">
+          {hasFeatures && (
+            <Block heading="Key Features">
+              <FeatureList items={keyFeatures!} />
+            </Block>
+          )}
+
+          {hasSpecs && (
+            <Block heading="Technical Specifications">
+              <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+                {specs!.map((spec) => (
+                  <div key={spec.label} className="border-b border-line-light py-3.5">
+                    <dt className="text-[11px] tracking-[0.24em] uppercase font-semibold text-ink-dim mb-1.5">
+                      {spec.label}
+                    </dt>
+                    <dd className="text-[15px] font-normal text-ink">{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Block>
+          )}
+
+          {dimensions && (
+            <Block heading="Dimensions">
+              <Prose text={dimensions} />
+            </Block>
+          )}
+
+          {installation && (
+            <Block heading="Installation">
+              <Prose text={installation} />
+            </Block>
+          )}
+
+          <Block heading="What's Included">
+            <FeatureList items={included} />
           </Block>
-        )}
 
-        {hasSpecs && (
-          <Block heading="Technical Specifications">
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-14 lg:gap-x-20">
-              {specs!.map((spec) => (
-                <div key={spec.label} className="py-4 border-b border-line-light">
-                  <dt className="text-[11px] tracking-[0.24em] uppercase font-semibold text-ink-dim mb-1.5">
-                    {spec.label}
-                  </dt>
-                  <dd className="text-[15px] font-normal text-ink">{spec.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </Block>
-        )}
-
-        {dimensions && (
-          <Block heading="Dimensions">
-            <Prose text={dimensions} />
-          </Block>
-        )}
-
-        {installation && (
-          <Block heading="Installation">
-            <Prose text={installation} />
-          </Block>
-        )}
-
-        <Block heading="What's Included">
-          <FeatureList items={included} />
-        </Block>
-
-        {availableDocs.length > 0 && (
-          <Block heading="Installation Guide">
-            <p className="text-[15px] font-normal text-ink-muted leading-[1.8] mb-5">
-              Documents specific to this product. Download or view the guides you need for a clean install.
-            </p>
-            <ul className="space-y-3">
-              {availableDocs.map((d) => (
-                <li key={d.key}>
-                  <a
-                    href={docs![d.key]!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-3 text-[14px] font-medium text-ink hover:text-gold-ink transition-colors"
-                  >
-                    <DocIcon />
-                    {d.label}
-                    <span className="text-ink-dim">↗</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </Block>
-        )}
-
+          {availableDocs.length > 0 && (
+            <Block heading="Installation Guide">
+              <p className="text-[15px] font-normal text-ink-muted leading-[1.8] mb-5">
+                Documents specific to this product. Download or view the guides you need for a clean install.
+              </p>
+              <ul className="space-y-3">
+                {availableDocs.map((d) => (
+                  <li key={d.key}>
+                    <a
+                      href={docs![d.key]!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-3 text-[14px] font-medium text-ink hover:text-gold-ink transition-colors"
+                    >
+                      <DocIcon />
+                      {d.label}
+                      <span className="text-ink-dim">↗</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+        </div>
       </div>
     </section>
   );

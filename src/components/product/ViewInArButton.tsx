@@ -66,7 +66,7 @@ export default function ViewInArButton({ slug, name }: { slug: string; name: str
       <button
         type="button"
         onClick={open}
-        className="flex w-full items-center justify-center gap-3 border border-ink/25 py-5 text-[11px] font-medium uppercase tracking-[0.38em] text-ink transition-colors duration-300 hover:border-gold-ink hover:text-gold-ink"
+        className="flex h-12 w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-full text-[11px] font-semibold uppercase tracking-[0.16em] text-ink ring-1 ring-ink/20 transition-colors duration-300 hover:bg-ink hover:text-warm-white hover:ring-ink"
       >
         <CubeIcon />
         View in AR

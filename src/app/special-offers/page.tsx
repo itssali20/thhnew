@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Image from "next/image";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import ProductCard from "@/components/product/ProductCard";
-import Reveal from "@/components/ui/Reveal";
-import { getProductMetaMap } from "@/lib/product-meta";
+import PageHero, { PageHeroCard } from "@/components/layout/PageHero";
+import ProductTile from "@/components/product/ProductTile";
+import ClosingCta from "@/components/home/ClosingCta";
+import Eyebrow from "@/components/ui/Eyebrow";
+import PillLink from "@/components/ui/PillLink";
+import { getProductMetaMap, type ProductMeta } from "@/lib/product-meta";
 import { getVisibleProducts } from "@/lib/db-product";
 import { getViewerTier } from "@/lib/loyalty";
+import { toTileProduct, type TileProduct } from "@/lib/product-tile";
 import { OPEN_BOX_CONDITION_LABEL, LAST_CALL_MESSAGE } from "@/lib/special-offers";
 
 export const metadata: Metadata = {
@@ -15,155 +19,166 @@ export const metadata: Metadata = {
     "Thursday Sale limited-time discounts, Open Box showroom, photography, demo and return units at a reduced price, and Last Call discontinued fixtures, final inventory, while it lasts.",
 };
 
+type Shelf = {
+  id: string;
+  label: string;
+  labelClass: string;
+  title: string;
+  body: string;
+  items: { product: TileProduct; note?: string }[];
+};
+
+function OfferShelf({ shelf }: { shelf: Shelf }) {
+  return (
+    <section aria-labelledby={`${shelf.id}-title`} className="scroll-mt-32" id={shelf.id}>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-6 px-2 lg:mb-10 lg:px-6">
+        <div className="max-w-2xl">
+          <span
+            className={`inline-block rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] ${shelf.labelClass}`}
+          >
+            {shelf.label}
+          </span>
+          <h2
+            id={`${shelf.id}-title`}
+            className="mt-5 font-serif text-[clamp(2rem,3.6vw,3.25rem)] font-light leading-[1.04] tracking-[-0.02em]"
+          >
+            {shelf.title}
+          </h2>
+          <p className="mt-3 text-[15px] leading-[1.7] text-ink-muted">{shelf.body}</p>
+        </div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-muted">
+          {shelf.items.length} {shelf.items.length === 1 ? "piece" : "pieces"}
+        </p>
+      </div>
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {shelf.items.map(({ product, note }) => (
+          <li key={product.id}>
+            <ProductTile product={product} note={note} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function buildShelves(products: Awaited<ReturnType<typeof getVisibleProducts>>, metaMap: Record<string, ProductMeta>): Shelf[] {
+  const withOffer = (pick: (m: ProductMeta) => boolean) =>
+    products.filter((p) => metaMap[p.id] && pick(metaMap[p.id])).map((p) => ({ p, meta: metaMap[p.id] }));
+
+  const shelves: Shelf[] = [
+    {
+      id: "thursday-sale",
+      label: "Thursday Sale",
+      labelClass: "bg-gold-bright text-ink",
+      title: "This week's discounts.",
+      body: "A limited-time percentage off select fixtures. Prices update automatically when the sale ends.",
+      items: withOffer((m) => m.specialOffer.isThursdaySale).map(({ p, meta }) => ({
+        product: toTileProduct(p, meta),
+        note: meta.specialOffer.thursdaySalePercent ? `${meta.specialOffer.thursdaySalePercent}% off this Thursday` : undefined,
+      })),
+    },
+    {
+      id: "open-box",
+      label: "Open Box",
+      labelClass: "bg-ink text-warm-white",
+      title: "Showroom & return units.",
+      body: "Opened for display, photography or returned by a customer. Inspected, fully functional and sold at the condition shown on each piece.",
+      items: withOffer((m) => m.specialOffer.isOpenBox).map(({ p, meta }) => ({
+        product: toTileProduct(p, meta),
+        note: meta.specialOffer.openBoxCondition
+          ? `Condition: ${OPEN_BOX_CONDITION_LABEL[meta.specialOffer.openBoxCondition]}`
+          : undefined,
+      })),
+    },
+    {
+      id: "last-call",
+      label: "Last Call",
+      labelClass: "bg-rose-900 text-rose-50",
+      title: "Discontinued & final inventory.",
+      body: `${LAST_CALL_MESSAGE} Once these sell out, they will not be produced again.`,
+      items: withOffer((m) => m.specialOffer.isLastCall).map(({ p, meta }) => ({ product: toTileProduct(p, meta) })),
+    },
+  ];
+  return shelves.filter((s) => s.items.length > 0);
+}
+
 export default async function SpecialOffersPage() {
   const viewerTier = await getViewerTier();
   const [metaMap, visibleProducts] = await Promise.all([getProductMetaMap(), getVisibleProducts(viewerTier)]);
-
-  const openBox = visibleProducts.filter((p) => metaMap[p.id]?.specialOffer.isOpenBox);
-  const lastCall = visibleProducts.filter((p) => metaMap[p.id]?.specialOffer.isLastCall);
-  const thursdaySale = visibleProducts.filter((p) => metaMap[p.id]?.specialOffer.isThursdaySale);
-
-  const hasAny = openBox.length > 0 || lastCall.length > 0 || thursdaySale.length > 0;
+  const shelves = buildShelves(visibleProducts, metaMap);
 
   return (
     <>
       <Header />
 
-      <main className="pt-27.5 lg:pt-30 bg-night min-h-screen">
-        {/* Hero */}
-        <section className="px-6 lg:px-14 pt-16 lg:pt-24 pb-10 text-center">
-          <div className="max-w-3xl mx-auto">
-            <p className="text-[12px] tracking-[0.32em] uppercase font-semibold text-gold-soft mb-6">
-              Limited Availability
-            </p>
-            <h1 className="font-serif text-4xl lg:text-[56px] font-light leading-tight tracking-tight text-warm-white mb-6">
-              Special Offers
-            </h1>
-            <p className="text-[15px] lg:text-[17px] font-light text-warm-muted leading-[1.8]">
-              Showroom pieces, photography samples, inspected returns, and the last of a
-              discontinued run, each priced accordingly and clearly disclosed. Same
-              craftsmanship, limited stock, no restock.
-            </p>
+      <main className="bg-night">
+        <PageHero
+          size="compact"
+          eyebrow="Limited availability"
+          title={
+            <>
+              Same craftsmanship,
+              <br />
+              <em>better price.</em>
+            </>
+          }
+          intro="Showroom pieces, photography samples, inspected returns and the last of a discontinued run, each priced accordingly and clearly disclosed. Limited stock, no restock."
+          crumbs={[{ label: "Home", href: "/" }, { label: "Special offers" }]}
+          actions={
+            shelves.length > 0 ? (
+              shelves.map((s) => (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-warm-white/25 px-5 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors hover:border-gold-bright hover:text-gold-bright"
+                >
+                  {s.label}
+                  <span className="text-warm-white/50">{s.items.length}</span>
+                </a>
+              ))
+            ) : undefined
+          }
+          aside={
+            <>
+              <PageHeroCard href="/membership" eyebrow="Membership" title="Members hear about offers first" tone="gold" className="flex-1" />
+              <PageHeroCard href="/collections" eyebrow="Full price" title="Browse the full collection" className="flex-1" />
+            </>
+          }
+        />
+
+        <div className="bg-ivory text-ink">
+          <div className="mx-auto max-w-400 space-y-20 px-3 py-16 sm:px-4 lg:space-y-28 lg:py-24">
+            {shelves.length > 0 ? (
+              shelves.map((s) => <OfferShelf key={s.id} shelf={s} />)
+            ) : (
+              <section className="grid overflow-hidden rounded-[28px] bg-white ring-1 ring-ink/6 lg:grid-cols-2">
+                <div className="flex flex-col p-8 lg:p-14">
+                  <Eyebrow tone="light">Between drops</Eyebrow>
+                  <h2 className="mt-6 font-serif text-[clamp(2rem,3.4vw,3rem)] font-light leading-[1.06]">
+                    Nothing on offer <em className="text-gold-ink">just now.</em>
+                  </h2>
+                  <p className="mt-4 max-w-md text-[15px] leading-[1.75] text-ink-muted">
+                    Open-box and last-call pieces sell quickly and are added as they come in. Members are told first,
+                    and Thursday Sale discounts return every week.
+                  </p>
+                  <div className="mt-10 flex flex-wrap gap-3 lg:mt-auto lg:pt-10">
+                    <PillLink href="/collections" variant="dark">
+                      Shop the collection
+                    </PillLink>
+                    <PillLink href="/membership" variant="outline-dark">
+                      Join membership
+                    </PillLink>
+                  </div>
+                </div>
+                <div className="relative min-h-72 bg-night lg:min-h-full">
+                  <Image src="/showroom.png" alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+                </div>
+              </section>
+            )}
           </div>
-        </section>
+        </div>
 
-        {!hasAny ? (
-          <section className="px-6 lg:px-14 py-24 text-center">
-            <p className="font-serif italic text-xl text-warm-muted mb-6">
-              No special offers are live right now, check back soon.
-            </p>
-            <Link
-              href="/collections"
-              className="text-[11px] tracking-[0.24em] uppercase font-light text-warm-white underline underline-offset-2 hover:text-gold-soft transition-colors"
-            >
-              Browse All Collections
-            </Link>
-          </section>
-        ) : (
-          <>
-            {thursdaySale.length > 0 && (
-              <section className="px-6 lg:px-14 py-12 lg:py-16">
-                <div className="max-w-[1440px] mx-auto">
-                  <Reveal>
-                    <div className="mb-10 lg:mb-12">
-                      <span className="inline-block bg-gold-soft text-night text-[11px] tracking-[0.2em] uppercase font-semibold px-3 py-1.5 mb-4">
-                        Thursday Sale
-                      </span>
-                      <h2 className="font-serif text-3xl lg:text-[40px] font-light text-warm-white leading-tight mb-2">
-                        This Week&apos;s Discounts
-                      </h2>
-                      <p className="text-[14px] lg:text-[15px] font-light text-warm-muted max-w-xl">
-                        A limited-time percentage off select fixtures, prices update automatically.
-                      </p>
-                    </div>
-                  </Reveal>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8 lg:gap-x-8 lg:gap-y-12">
-                    {thursdaySale.map((product, i) => {
-                      const percent = metaMap[product.id]?.specialOffer.thursdaySalePercent;
-                      return (
-                        <Reveal key={product.id} delay={(i % 3) * 110}>
-                          <div>
-                            <ProductCard product={product} meta={metaMap[product.id]} />
-                            {percent && (
-                              <p className="mt-2 text-[11px] tracking-[0.14em] uppercase font-medium text-gold-soft">
-                                {percent}% Off
-                              </p>
-                            )}
-                          </div>
-                        </Reveal>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {openBox.length > 0 && (
-              <section className="px-6 lg:px-14 py-12 lg:py-16">
-                <div className="max-w-[1440px] mx-auto">
-                  <Reveal>
-                    <div className="mb-10 lg:mb-12">
-                      <span className="inline-block bg-gold-ink text-ivory text-[11px] tracking-[0.2em] uppercase font-semibold px-3 py-1.5 mb-4">
-                        Open Box
-                      </span>
-                      <h2 className="font-serif text-3xl lg:text-[40px] font-light text-warm-white leading-tight mb-2">
-                        Showroom &amp; Return Units
-                      </h2>
-                      <p className="text-[14px] lg:text-[15px] font-light text-warm-muted max-w-xl">
-                        Opened for showroom display, photography, or returned by a customer, inspected,
-                        fully functional, and disclosed at the condition shown on each listing.
-                      </p>
-                    </div>
-                  </Reveal>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8 lg:gap-x-8 lg:gap-y-12">
-                    {openBox.map((product, i) => {
-                      const offer = metaMap[product.id]?.specialOffer;
-                      return (
-                        <Reveal key={product.id} delay={(i % 3) * 110}>
-                          <div>
-                            <ProductCard product={product} meta={metaMap[product.id]} />
-                            {offer?.openBoxCondition && (
-                              <p className="mt-2 text-[11px] tracking-[0.14em] uppercase font-medium text-gold-soft">
-                                Condition: {OPEN_BOX_CONDITION_LABEL[offer.openBoxCondition]}
-                              </p>
-                            )}
-                          </div>
-                        </Reveal>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {lastCall.length > 0 && (
-              <section className="px-6 lg:px-14 py-12 lg:py-16 bg-night-soft border-y border-hairline">
-                <div className="max-w-[1440px] mx-auto">
-                  <Reveal>
-                    <div className="mb-10 lg:mb-12">
-                      <span className="inline-block bg-rose-900 text-rose-50 text-[11px] tracking-[0.2em] uppercase font-semibold px-3 py-1.5 mb-4">
-                        Last Call
-                      </span>
-                      <h2 className="font-serif text-3xl lg:text-[40px] font-light text-warm-white leading-tight mb-2">
-                        Discontinued &amp; Final Inventory
-                      </h2>
-                      <p className="text-[14px] lg:text-[15px] font-light text-warm-muted max-w-xl">
-                        {LAST_CALL_MESSAGE} Once these sell out, they will not be produced again.
-                      </p>
-                    </div>
-                  </Reveal>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8 lg:gap-x-8 lg:gap-y-12">
-                    {lastCall.map((product, i) => (
-                      <Reveal key={product.id} delay={(i % 3) * 110}>
-                        <ProductCard product={product} meta={metaMap[product.id]} />
-                      </Reveal>
-                    ))}
-                  </div>
-                </div>
-              </section>
-            )}
-          </>
-        )}
+        <ClosingCta />
       </main>
 
       <Footer />

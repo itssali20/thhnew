@@ -36,9 +36,9 @@ export default function AddToCartButton({
     <button
       onClick={handleClick}
       disabled={pending}
-      className="w-full bg-ink text-ivory text-[11px] tracking-[0.38em] uppercase font-medium py-5 hover:bg-gold-ink transition-colors duration-300 disabled:opacity-70"
+      className="flex h-14 w-full items-center justify-center rounded-full bg-ink text-[12px] font-semibold uppercase tracking-[0.2em] text-warm-white transition-colors duration-300 hover:bg-gold-ink disabled:opacity-70"
     >
-      {pending ? "Adding…" : added ? "Added to Bag ✓" : "Add to Cart"}
+      {pending ? "Adding…" : added ? "Added to bag ✓" : "Add to bag"}
     </button>
   );
 }

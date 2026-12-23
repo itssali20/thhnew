@@ -8,22 +8,26 @@ import ProductLightbox from "./ProductLightbox";
 interface Props {
   mainImage: string;
   gallery: string[];
-  /** Optional product video, shown as an extra gallery tile, plays inline when selected. */
+  /** Optional product video, shown as an extra tile that plays inline. */
   video?: string;
-  /** Optional interactive WebGL view, hidden behind a "View in 3D" button, not shown by default. */
+  /** Optional interactive view, opened only from the "View in 3D" button. */
   viewer3D?: { image: string; glow: string };
   productName: string;
   /** "Open Box" / "Last Call", shown as a corner badge over the main image. */
   offerBadge?: "Open Box" | "Last Call";
+  /** A photo that takes over the main view (the selected finish's), until a thumbnail is picked. */
+  featuredImage?: string;
+  /** Called when the shopper picks a thumbnail. */
+  onSelect?: () => void;
 }
 
-type Media = { type: "image" | "video"; src: string };
+type Media = { type: "image" | "video"; src: string; label: string };
 
 function PlayIcon() {
   return (
-    <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-night/70 text-warm-white">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <span className="flex size-7 items-center justify-center rounded-full bg-night/70 text-warm-white">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
           <path d="M8 5v14l11-7z" />
         </svg>
       </span>
@@ -33,51 +37,59 @@ function PlayIcon() {
 
 function ZoomIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <circle cx="11" cy="11" r="7" />
-      <path d="m21 21-4.35-4.35" />
-      <path d="M11 8v6M8 11h6" />
+      <path d="m21 21-4.35-4.35M11 8v6M8 11h6" />
     </svg>
   );
 }
 
 function CubeIcon() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 2 3 7v10l9 5 9-5V7z" />
       <path d="m3 7 9 5 9-5M12 22V12" />
     </svg>
   );
 }
 
-export default function ProductGallery({ mainImage, gallery, video, viewer3D, productName, offerBadge }: Props) {
-  // Photos/video only, the 3D view is opt-in via the button below, never the
-  // default that loads when the page opens.
-  const allMedia: Media[] = [
-    ...[mainImage, ...gallery].filter(Boolean).map((src): Media => ({ type: "image", src })),
-    ...(video ? [{ type: "video" as const, src: video }] : []),
+/** Product photos, video and the optional 3D view, with a thumbnail rail and a full-screen lightbox. */
+export default function ProductGallery({
+  mainImage,
+  gallery,
+  video,
+  viewer3D,
+  productName,
+  offerBadge,
+  featuredImage,
+  onSelect,
+}: Props) {
+  const media: Media[] = [
+    ...[mainImage, ...gallery].filter(Boolean).map((src, i): Media => ({ type: "image", src, label: i === 0 ? "Overview" : `View ${i}` })),
+    ...(video ? [{ type: "video" as const, src: video, label: "Video" }] : []),
   ];
   const [selected, setSelected] = useState(0);
   const [show3D, setShow3D] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const current = allMedia[selected];
+  const current = media[selected] ?? media[0];
+  const shown: Media = featuredImage ? { type: "image", src: featuredImage, label: productName } : current;
 
-  function selectThumbnail(i: number) {
+  function select(i: number) {
     setSelected(i);
     setShow3D(false);
+    onSelect?.();
   }
 
   return (
-    <div className="flex flex-col sm:flex-row gap-3 sm:h-full">
-      {/* Main large media */}
+    <div>
       <div
-        className={`group relative w-full sm:flex-1 aspect-[4/5] overflow-hidden bg-night-card ${!show3D ? "cursor-zoom-in" : ""}`}
+        className={`group relative aspect-square overflow-hidden rounded-3xl bg-white ring-1 ring-ink/6 ${!show3D ? "cursor-zoom-in" : ""}`}
         onClick={() => !show3D && setLightboxOpen(true)}
       >
         {offerBadge && (
           <span
-            className={`absolute top-3 left-3 z-10 text-[11px] tracking-[0.2em] uppercase font-semibold px-3 py-1.5 ${
-              offerBadge === "Last Call" ? "bg-rose-900 text-rose-50" : "bg-gold-ink text-ivory"
+            className={`absolute left-4 top-4 z-10 rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] ${
+              offerBadge === "Last Call" ? "bg-rose-900 text-rose-50" : "bg-ink text-warm-white"
             }`}
           >
             {offerBadge}
@@ -92,28 +104,20 @@ export default function ProductGallery({ mainImage, gallery, video, viewer3D, pr
             alt={productName}
             className="absolute inset-0 h-full w-full"
           />
-        ) : current.type === "video" ? (
-          <video
-            key={current.src}
-            src={current.src}
-            controls
-            playsInline
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+        ) : shown.type === "video" ? (
+          <video key={shown.src} src={shown.src} controls playsInline className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <Image
-            src={current.src}
+            key={shown.src}
+            src={shown.src}
             alt={productName}
             fill
-            className="object-cover transition-opacity duration-300"
             priority
-            sizes="(max-width: 1024px) 100vw, 40vw"
+            sizes="(min-width: 1024px) 55vw, 100vw"
+            className="animate-fade-in object-contain"
           />
         )}
 
-        {/* View in 3D, the only way the interactive viewer appears. Centered
-            and solid-filled (not a tucked-away corner chip) so it's the most
-            visible thing on the image besides the product itself. */}
         {viewer3D && (
           <button
             type="button"
@@ -121,59 +125,56 @@ export default function ProductGallery({ mainImage, gallery, video, viewer3D, pr
               e.stopPropagation();
               setShow3D((v) => !v);
             }}
-            className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2.5 bg-gold-ink text-ivory px-6 py-3.5 text-[12px] tracking-[0.22em] uppercase font-semibold shadow-[0_10px_30px_rgba(0,0,0,0.4)] border border-gold-ink hover:bg-night hover:text-gold-soft hover:border-gold-soft transition-colors duration-300"
+            className="absolute bottom-5 left-1/2 z-20 inline-flex h-12 -translate-x-1/2 items-center gap-2.5 rounded-full bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-warm-white shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] transition-colors duration-300 hover:bg-gold-ink"
           >
             <CubeIcon />
-            {show3D ? "Back to Photos" : "View in 3D"}
+            {show3D ? "Back to photos" : "View in 3D"}
           </button>
         )}
 
-        {/* Zoom affordance, only over photos/video, not the 3D viewer */}
         {!show3D && (
-          <span className="pointer-events-none absolute bottom-4 right-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-night/70 text-warm-white opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          <span className="pointer-events-none absolute right-4 top-4 z-10 flex size-10 items-center justify-center rounded-full bg-white/90 text-ink opacity-0 ring-1 ring-ink/10 transition-opacity duration-200 group-hover:opacity-100">
             <ZoomIcon />
           </span>
         )}
       </div>
 
-      {/* Thumbnail strip, horizontal scroll row on mobile, vertical rail on sm+ so the
-          main image never gets squeezed by a fixed-width rail on narrow phones. */}
-      <div className="flex flex-row sm:flex-col gap-2 overflow-x-auto sm:overflow-y-auto sm:max-h-full shrink-0 sm:w-[88px]">
-        {allMedia.map((media, i) => (
-          <button
-            key={`${media.src}-${i}`}
-            onClick={() => selectThumbnail(i)}
-            className={`relative w-16 h-16 sm:w-full sm:h-auto aspect-square overflow-hidden bg-night-card shrink-0 transition-all duration-200 ${
-              !show3D && selected === i
-                ? "ring-1 ring-gold-soft ring-offset-2 ring-offset-night opacity-100"
-                : "opacity-55 hover:opacity-80"
-            }`}
-          >
-            {media.type === "video" ? (
-              <>
-                <video src={media.src} preload="metadata" muted playsInline className="absolute inset-0 h-full w-full object-cover" />
-                <PlayIcon />
-              </>
-            ) : (
-              <Image
-                src={media.src}
-                alt={`${productName} view ${i + 1}`}
-                fill
-                className="object-cover"
-                sizes="(max-width: 640px) 64px, 88px"
-              />
-            )}
-          </button>
-        ))}
-      </div>
+      {media.length > 1 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+          {media.map((m, i) => {
+            const active = !show3D && !featuredImage && selected === i;
+            return (
+              <button
+                key={`${m.src}-${i}`}
+                type="button"
+                onClick={() => select(i)}
+                aria-label={`Show ${m.label}`}
+                aria-current={active}
+                className={`relative size-18 shrink-0 overflow-hidden rounded-2xl bg-white transition-all duration-300 sm:size-20 ${
+                  active ? "ring-2 ring-ink" : "opacity-70 ring-1 ring-ink/8 hover:opacity-100"
+                }`}
+              >
+                {m.type === "video" ? (
+                  <>
+                    <video src={m.src} preload="metadata" muted playsInline className="absolute inset-0 h-full w-full object-cover" />
+                    <PlayIcon />
+                  </>
+                ) : (
+                  <Image src={m.src} alt="" fill sizes="80px" className="object-contain" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {lightboxOpen && (
         <ProductLightbox
-          media={allMedia}
+          media={media}
           index={selected}
           productName={productName}
           onClose={() => setLightboxOpen(false)}
-          onIndexChange={setSelected}
+          onIndexChange={select}
         />
       )}
     </div>

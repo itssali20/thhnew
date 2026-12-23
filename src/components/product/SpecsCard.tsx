@@ -23,8 +23,8 @@ export default function SpecsCard({
   if (!specs.length) return null;
 
   return (
-    <div className="mt-8 rounded-xl border border-line-light bg-white/70 overflow-hidden">
-      <div className="flex items-center gap-2.5 px-5 sm:px-6 py-4 border-b border-line-light">
+    <div className="mt-6 overflow-hidden rounded-2xl ring-1 ring-line-light">
+      <div className="flex items-center gap-2.5 border-b border-line-light bg-ivory-soft px-5 py-3.5">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold-ink/10 text-gold-ink">
           <SpecsIcon />
         </span>
@@ -42,7 +42,7 @@ export default function SpecsCard({
           odd-count row is left with a dangling border. */}
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-line-light/70">
         {specs.map((s) => (
-          <div key={s.label} className="bg-white px-5 sm:px-6 py-3.5">
+          <div key={s.label} className="bg-white px-5 py-3.5">
             <dt className="text-[10.5px] tracking-[0.14em] uppercase text-ink-dim mb-1.5">
               {s.label}
             </dt>

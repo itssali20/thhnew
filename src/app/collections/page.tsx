@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import CollectionsHeroSection from "@/components/sections/CollectionsHeroSection";
-import CollectionsPhilosophySection from "@/components/sections/CollectionsPhilosophySection";
-import MaterialIntegritySection from "@/components/sections/MaterialIntegritySection";
+import PageHero, { PageHeroCard } from "@/components/layout/PageHero";
 import ProductGrid from "@/components/product/ProductGrid";
+import ClosingCta from "@/components/home/ClosingCta";
 import { getNavCategories, getActiveSpaces, getActiveStyles, getActiveCollections, getProductTaxonomyMap } from "@/lib/taxonomy";
 import { getProductMetaMap } from "@/lib/product-meta";
 import { getVisibleProducts } from "@/lib/db-product";
 import { getViewerTier } from "@/lib/loyalty";
+import { CATEGORY_FALLBACK_IMAGES, resolveCategoryImage } from "@/lib/category-images";
 
 export const metadata: Metadata = {
   title: "Collections, THH Living",
   description:
     "Explore the THH Living collections, outdoor and indoor lighting, landscape lighting, ceiling fans and smart systems. Precision-engineered, built to last.",
 };
+
+const DEFAULT_IMAGE = "/scenes/modern-home-dusk.jpg";
 
 interface Props {
   searchParams: Promise<{
@@ -30,16 +32,15 @@ export default async function CollectionsPage({ searchParams }: Props) {
   const sp = await searchParams;
 
   const viewerTier = await getViewerTier();
-  const [navCategories, spaces, styles, collections, taxonomyMap, metaMap, allProducts] =
-    await Promise.all([
-      getNavCategories(),
-      getActiveSpaces(),
-      getActiveStyles(),
-      getActiveCollections(),
-      getProductTaxonomyMap(),
-      getProductMetaMap(),
-      getVisibleProducts(viewerTier),
-    ]);
+  const [navCategories, spaces, styles, collections, taxonomyMap, metaMap, allProducts] = await Promise.all([
+    getNavCategories(),
+    getActiveSpaces(),
+    getActiveStyles(),
+    getActiveCollections(),
+    getProductTaxonomyMap(),
+    getProductMetaMap(),
+    getVisibleProducts(viewerTier),
+  ]);
 
   const categoryTabs = navCategories.map((c) => ({
     label: c.name,
@@ -49,32 +50,56 @@ export default async function CollectionsPage({ searchParams }: Props) {
   const spaceOptions = spaces.map((s) => ({ label: s.name, slug: s.slug }));
   const styleOptions = styles.map((s) => ({ label: s.name, slug: s.slug }));
 
-  const category = categoryTabs.some((c) => c.slug === sp.category) ? sp.category : undefined;
+  // Sub and collection slugs are checked against the live, admin-managed
+  // taxonomy, so a renamed or removed entry simply stops matching.
+  const matchedMain = navCategories.find((c) => c.slug === sp.category);
+  const matchedSub = matchedMain?.children.find((child) => child.slug === sp.sub);
+  const matchedCollection = collections.find((c) => c.slug === sp.collection);
   const space = spaceOptions.some((s) => s.slug === sp.space) ? sp.space : undefined;
   const style = styleOptions.some((s) => s.slug === sp.style) ? sp.style : undefined;
 
-  // The sub slug and collection slug are validated against the live nav tree
-  // and collections list, an admin-created (or renamed/removed) taxonomy
-  // takes effect immediately, no code change needed.
-  const matchedMain = navCategories.find((c) => c.slug === sp.category);
-  const matchedSub = matchedMain?.children.find((child) => child.slug === sp.sub);
-  const sub = matchedSub?.slug;
-  const subLabel = matchedSub?.name;
-
-  const matchedCollection = collections.find((c) => c.slug === sp.collection);
-  const collection = matchedCollection?.slug;
-  const collectionLabel = matchedCollection?.name;
+  const heading = matchedSub?.name ?? matchedCollection?.name ?? matchedMain?.name;
+  const heroImage = matchedMain
+    ? (matchedSub && CATEGORY_FALLBACK_IMAGES[matchedSub.slug]) || resolveCategoryImage(matchedMain.slug, matchedMain.image)
+    : DEFAULT_IMAGE;
 
   return (
     <>
       <Header />
 
-      <main className="pt-27.5 lg:pt-30 bg-night">
-        <CollectionsHeroSection />
+      <main className="bg-night">
+        <PageHero
+          eyebrow={matchedMain && heading !== matchedMain.name ? matchedMain.name : "The collections"}
+          title={
+            heading ? (
+              <>
+                {heading}, <em>considered.</em>
+              </>
+            ) : (
+              <>
+                Every fixture,
+                <br />
+                <em>every finish.</em>
+              </>
+            )
+          }
+          intro="Architectural outdoor and indoor lighting, landscape systems, ceiling fans and kitchen & bath, built to the same standard and finished to be lived with."
+          image={heroImage}
+          imageAlt=""
+          crumbs={[{ label: "Home", href: "/" }, { label: "Collections", href: heading ? "/collections" : undefined }, ...(heading ? [{ label: heading }] : [])]}
+          aside={
+            <>
+              <PageHeroCard href="/special-offers" eyebrow="Special offers" title="Open-box & last-call pieces" tone="gold" className="flex-1" />
+              <div className="grid flex-1 grid-cols-2 gap-3">
+                <PageHeroCard href="/kitchen-bath" eyebrow="Department" title="Kitchen & Bath" tone="ivory" />
+                <PageHeroCard href="/design" eyebrow="Free service" title="Design my space" />
+              </div>
+            </>
+          }
+        />
 
-        {/* Product catalog */}
-        <section className="bg-night py-16 lg:py-24 px-6 lg:px-14">
-          <div className="max-w-[1440px] mx-auto">
+        <section aria-label="Products" className="bg-ivory text-ink">
+          <div className="mx-auto max-w-400 px-3 py-16 sm:px-4 lg:py-24">
             <ProductGrid
               products={allProducts}
               taxonomyMap={taxonomyMap}
@@ -82,19 +107,18 @@ export default async function CollectionsPage({ searchParams }: Props) {
               categoryTabs={categoryTabs}
               spaceOptions={spaceOptions}
               styleOptions={styleOptions}
-              initialCategory={category}
-              initialSub={sub}
-              initialSubLabel={subLabel}
+              initialCategory={matchedMain?.slug}
+              initialSub={matchedSub?.slug}
+              initialSubLabel={matchedSub?.name}
               initialSpace={space}
               initialStyle={style}
-              initialCollection={collection}
-              initialCollectionLabel={collectionLabel}
+              initialCollection={matchedCollection?.slug}
+              initialCollectionLabel={matchedCollection?.name}
             />
           </div>
         </section>
 
-        <CollectionsPhilosophySection />
-        <MaterialIntegritySection />
+        <ClosingCta />
       </main>
 
       <Footer />

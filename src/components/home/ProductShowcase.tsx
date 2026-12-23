@@ -8,7 +8,7 @@ import { gsap, Flip, useGSAP, prefersReducedMotion } from "@/lib/gsap";
 import ArrowIcon from "@/components/ui/ArrowIcon";
 import Eyebrow from "@/components/ui/Eyebrow";
 import PillLink from "@/components/ui/PillLink";
-import ProductTile from "./ProductTile";
+import ProductTile from "@/components/product/ProductTile";
 
 const PER_TAB = 6;
 
